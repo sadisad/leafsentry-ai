@@ -158,3 +158,52 @@ def test_metrics_endpoint_exposes_bounded_outcome_labels() -> None:
     assert 'outcome="accepted"' in response.text
     assert "request_id" not in response.text
     assert "filename" not in response.text
+
+
+def test_advisory_requirements_maps_cpu_with_environment_marker() -> None:
+    from leafsentry.dependency_audit import advisory_requirements
+
+    mapped = advisory_requirements('torch==2.6.0+cpu; platform_machine == "x86_64"')
+    assert mapped.strip() == 'torch==2.6.0; platform_machine == "x86_64"'
+
+
+def test_inference_queue_backpressure_returns_503() -> None:
+    import threading
+
+    from PIL import Image
+
+    from leafsentry.prediction import RawPrediction
+
+    entered = threading.Event()
+    release = threading.Event()
+
+    class BlockingPredictor(FakePredictor):
+        def predict(self, image: Image.Image) -> RawPrediction:
+            entered.set()
+            release.wait(timeout=3.0)
+            return super().predict(image)
+
+    app = build_app(predictor=BlockingPredictor())
+
+    async def run_burst() -> list[int]:
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+
+            async def send_one() -> int:
+                resp = await client.post(
+                    "/v1/predictions",
+                    files={"file": ("leaf.png", textured_png_bytes(), "image/png")},
+                )
+                return resp.status_code
+
+            first = asyncio.create_task(send_one())
+            while not entered.is_set():
+                await asyncio.sleep(0.01)
+            queued = [asyncio.create_task(send_one()) for _ in range(4)]
+            await asyncio.sleep(0.05)
+            release.set()
+            return list(await asyncio.gather(first, *queued))
+
+    statuses = asyncio.run(run_burst())
+    assert 200 in statuses
+    assert 503 in statuses

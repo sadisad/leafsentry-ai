@@ -35,9 +35,14 @@ class Metrics:
 
         Read-only view over the same counters exported at /metrics; values
         reset when the process restarts, mirroring Prometheus semantics.
+        Uses the public thread-safe collect() API rather than private _metrics.
         """
         counts: dict[str, int] = {}
-        for label_values, child in self.predictions._metrics.items():
-            outcome = label_values[0] if isinstance(label_values, tuple) else label_values
-            counts[str(outcome)] = int(child._value.get())  # type: ignore[attr-defined]
+        for metric_family in self.predictions.collect():
+            for sample in metric_family.samples:
+                if not sample.name.endswith("_total"):
+                    continue
+                outcome = sample.labels.get("outcome")
+                if outcome in _ALLOWED_OUTCOMES:
+                    counts[outcome] = int(sample.value)
         return counts

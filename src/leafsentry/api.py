@@ -36,7 +36,7 @@ _LOGGER = logging.getLogger("leafsentry.api")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _READ_CHUNK_BYTES = 64 * 1024
 _STATIC_DIRECTORY = Path(__file__).with_name("static")
-_STARTED_MONOTONIC = time.monotonic()
+_MAX_WAITING_INFERENCE = 2
 
 
 def _request_id(request: Request) -> str:
@@ -84,6 +84,7 @@ def create_app(
     service = LeafSentryService(settings=runtime_settings, predictor=runtime_predictor)
     metrics = Metrics(registry or CollectorRegistry())
     inference_limiter = CapacityLimiter(1)
+    started_monotonic = time.monotonic()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -172,7 +173,7 @@ def create_app(
             model=service.model_identity,
             predictions_total=sum(by_outcome.values()),
             predictions_by_outcome=by_outcome,
-            uptime_seconds=int(time.monotonic() - _STARTED_MONOTONIC),
+            uptime_seconds=int(time.monotonic() - started_monotonic),
         )
 
     @app.get("/metrics", include_in_schema=False)
@@ -196,6 +197,13 @@ def create_app(
         started = time.perf_counter()
         request_id = _request_id(request)
         try:
+            stats_now = inference_limiter.statistics()
+            if stats_now.tasks_waiting >= _MAX_WAITING_INFERENCE:
+                raise LeafSentryError(
+                    "inference_busy",
+                    "The inference queue is temporarily full. Please retry shortly.",
+                    status_code=503,
+                )
             payload = await _read_bounded(file, runtime_settings.max_upload_bytes)
             async with inference_limiter:
                 response = await run_in_threadpool(
