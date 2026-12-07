@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-_CPU_RELEASE = re.compile(r"^(torch(?:vision)?==)([0-9]+(?:\.[0-9]+)*)\+cpu(?=\s|$)")
+_CPU_RELEASE = re.compile(r"^(torch(?:vision)?==)([0-9]+(?:\.[0-9]+)*)\+cpu(?=\s|;|$)")
 _LOCAL_RELEASE = re.compile(r"^[A-Za-z0-9_.-]+==[^\s;]+\+")
 
 

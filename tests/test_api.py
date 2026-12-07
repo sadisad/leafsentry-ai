@@ -55,6 +55,37 @@ def test_readiness_reports_unavailable_model() -> None:
     assert response.json()["status"] == "not_ready"
 
 
+def test_stats_endpoint_reports_aggregate_counters_without_readiness() -> None:
+    response = request(build_app(predictor=FakePredictor(ready=False)), "GET", "/v1/stats")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["schema_version"] == "1.0"
+    assert body["predictions_total"] == 0
+    assert body["predictions_by_outcome"] == {}
+    assert body["uptime_seconds"] >= 0
+    assert set(body["model"]) == {"id", "revision"}
+
+
+def test_stats_endpoint_counts_reflect_observed_outcomes() -> None:
+    app = build_app()
+    for _ in range(2):
+        request(
+            app,
+            "POST",
+            "/v1/predictions",
+            files={"file": ("leaf.png", textured_png_bytes(), "image/png")},
+        )
+
+    response = request(app, "GET", "/v1/stats")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["predictions_total"] == 2
+    assert sum(body["predictions_by_outcome"].values()) == 2
+    assert set(body["predictions_by_outcome"]) <= {"accepted", "abstained", "error"}
+
+
 def test_prediction_endpoint_returns_versioned_contract_without_filename() -> None:
     response = request(
         build_app(),
@@ -127,3 +158,52 @@ def test_metrics_endpoint_exposes_bounded_outcome_labels() -> None:
     assert 'outcome="accepted"' in response.text
     assert "request_id" not in response.text
     assert "filename" not in response.text
+
+
+def test_advisory_requirements_maps_cpu_with_environment_marker() -> None:
+    from leafsentry.dependency_audit import advisory_requirements
+
+    mapped = advisory_requirements('torch==2.6.0+cpu; platform_machine == "x86_64"')
+    assert mapped.strip() == 'torch==2.6.0; platform_machine == "x86_64"'
+
+
+def test_inference_queue_backpressure_returns_503() -> None:
+    import threading
+
+    from PIL import Image
+
+    from leafsentry.prediction import RawPrediction
+
+    entered = threading.Event()
+    release = threading.Event()
+
+    class BlockingPredictor(FakePredictor):
+        def predict(self, image: Image.Image) -> RawPrediction:
+            entered.set()
+            release.wait(timeout=3.0)
+            return super().predict(image)
+
+    app = build_app(predictor=BlockingPredictor())
+
+    async def run_burst() -> list[int]:
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+
+            async def send_one() -> int:
+                resp = await client.post(
+                    "/v1/predictions",
+                    files={"file": ("leaf.png", textured_png_bytes(), "image/png")},
+                )
+                return resp.status_code
+
+            first = asyncio.create_task(send_one())
+            while not entered.is_set():
+                await asyncio.sleep(0.01)
+            queued = [asyncio.create_task(send_one()) for _ in range(4)]
+            await asyncio.sleep(0.05)
+            release.set()
+            return list(await asyncio.gather(first, *queued))
+
+    statuses = asyncio.run(run_burst())
+    assert 200 in statuses
+    assert 503 in statuses
