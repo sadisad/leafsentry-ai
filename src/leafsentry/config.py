@@ -26,7 +26,7 @@ class Settings:
     min_margin: float = 0.20
     temperature: float = 1.0
     max_upload_bytes: int = 5 * 1024 * 1024
-    max_image_pixels: int = 20_000_000
+    max_image_pixels: int = 8_000_000
     min_image_dimension: int = 96
     max_image_dimension: int = 8_192
     min_brightness: float = 20.0
