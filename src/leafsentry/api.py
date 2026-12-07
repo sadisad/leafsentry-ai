@@ -23,13 +23,20 @@ from leafsentry.config import Settings
 from leafsentry.errors import LeafSentryError
 from leafsentry.metrics import Metrics
 from leafsentry.prediction import Predictor
-from leafsentry.schemas import ErrorDetail, ErrorResponse, HealthResponse, PredictionResponse
+from leafsentry.schemas import (
+    ErrorDetail,
+    ErrorResponse,
+    HealthResponse,
+    PredictionResponse,
+    StatsResponse,
+)
 from leafsentry.service import LeafSentryService
 
 _LOGGER = logging.getLogger("leafsentry.api")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _READ_CHUNK_BYTES = 64 * 1024
 _STATIC_DIRECTORY = Path(__file__).with_name("static")
+_MAX_WAITING_INFERENCE = 2
 
 
 def _request_id(request: Request) -> str:
@@ -77,6 +84,7 @@ def create_app(
     service = LeafSentryService(settings=runtime_settings, predictor=runtime_predictor)
     metrics = Metrics(registry or CollectorRegistry())
     inference_limiter = CapacityLimiter(1)
+    started_monotonic = time.monotonic()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -157,6 +165,17 @@ def create_app(
             content=body.model_dump(mode="json"),
         )
 
+    @app.get("/v1/stats", response_model=StatsResponse, tags=["operations"])
+    async def stats() -> StatsResponse:
+        """Public, aggregate usage counters. Per-request data stays private."""
+        by_outcome = metrics.snapshot()
+        return StatsResponse(
+            model=service.model_identity,
+            predictions_total=sum(by_outcome.values()),
+            predictions_by_outcome=by_outcome,
+            uptime_seconds=int(time.monotonic() - started_monotonic),
+        )
+
     @app.get("/metrics", include_in_schema=False)
     async def prometheus_metrics() -> Response:
         return Response(content=generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
@@ -178,6 +197,13 @@ def create_app(
         started = time.perf_counter()
         request_id = _request_id(request)
         try:
+            stats_now = inference_limiter.statistics()
+            if stats_now.tasks_waiting >= _MAX_WAITING_INFERENCE:
+                raise LeafSentryError(
+                    "inference_busy",
+                    "The inference queue is temporarily full. Please retry shortly.",
+                    status_code=503,
+                )
             payload = await _read_bounded(file, runtime_settings.max_upload_bytes)
             async with inference_limiter:
                 response = await run_in_threadpool(
