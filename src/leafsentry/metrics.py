@@ -29,3 +29,20 @@ class Metrics:
             raise ValueError("unsupported metrics outcome")
         self.predictions.labels(outcome=outcome).inc()
         self.latency.labels(outcome=outcome).observe(max(0.0, duration_seconds))
+
+    def snapshot(self) -> dict[str, int]:
+        """Prediction counts by outcome, for the public stats endpoint.
+
+        Read-only view over the same counters exported at /metrics; values
+        reset when the process restarts, mirroring Prometheus semantics.
+        Uses the public thread-safe collect() API rather than private _metrics.
+        """
+        counts: dict[str, int] = {}
+        for metric_family in self.predictions.collect():
+            for sample in metric_family.samples:
+                if not sample.name.endswith("_total"):
+                    continue
+                outcome = sample.labels.get("outcome")
+                if outcome in _ALLOWED_OUTCOMES:
+                    counts[outcome] = int(sample.value)
+        return counts
