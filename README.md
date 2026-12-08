@@ -11,7 +11,7 @@ A selective-abstention leaf disease triage and Indonesian agro-climatic crop sui
 
 The public demo runs the pinned CPU model behind HTTPS, a 6 MiB request limit, bounded prediction rate/concurrency, and a loopback-only origin. `/metrics` is not public. It is a portfolio demonstration, not an availability or agricultural-safety commitment.
 
-![LeafSentry operational workbench](docs/assets/console-desktop.png)
+![LeafSentry operational workbench](docs/assets/result-desktop.png)
 
 The screenshot above shows the live operational workbench (Leaf Triage and Crop Suitability modes). Production visual triage runs the pinned Vision Transformer; its measured outputs are recorded separately in [evaluation evidence](docs/evaluation/README.md).
 
