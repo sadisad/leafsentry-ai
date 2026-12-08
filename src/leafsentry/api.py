@@ -20,7 +20,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_l
 from starlette.concurrency import run_in_threadpool
 
 from leafsentry.config import Settings
-from leafsentry.errors import LeafSentryError
+from leafsentry.errors import LeafSentryError, ModelUnavailableError
 from leafsentry.metrics import Metrics
 from leafsentry.prediction import Predictor
 from leafsentry.schemas import (
@@ -88,6 +88,15 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if runtime_settings.preload_model:
+            preload_started = time.perf_counter()
+            try:
+                await run_in_threadpool(service.warmup)
+            except ModelUnavailableError as exc:
+                _LOGGER.warning("startup_preload_failed error=%s", exc.message)
+            else:
+                elapsed_ms = (time.perf_counter() - preload_started) * 1_000.0
+                _LOGGER.info("startup_preload_complete elapsed_ms=%.1f", elapsed_ms)
         yield
 
     app = FastAPI(

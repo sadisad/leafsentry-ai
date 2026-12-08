@@ -14,6 +14,7 @@ services:
     environment:
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
+      LEAFSENTRY_PRELOAD_MODEL: "1"
     cap_drop:
       - ALL
     security_opt:
@@ -26,5 +27,5 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
       interval: 30s
       timeout: 3s
-      start_period: 10s
+      start_period: 30s
       retries: 3
