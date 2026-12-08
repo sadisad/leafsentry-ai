@@ -317,7 +317,9 @@ def create_app(
         tags=["suitability"],
     )
     async def suitability_crops() -> CropCatalogResponse:
-        return CropCatalogResponse(crops=list_crop_profiles())
+        return CropCatalogResponse(
+            crops=list_crop_profiles(active_triage_crops=service.configured_triage_crops)
+        )
 
     @app.post(
         "/v1/suitability",
@@ -331,6 +333,7 @@ def create_app(
             payload,
             request_id=request_id,
             env_lookup=runtime_env_lookup,
+            active_triage_crops=service.configured_triage_crops,
         )
         _LOGGER.info(
             "suitability request_id=%s decision=%s agro_zone=%s",

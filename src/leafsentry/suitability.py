@@ -8,6 +8,7 @@ explicitly rather than guessing.
 
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Literal
 
@@ -237,7 +238,25 @@ def classify_agro_zone(elevation_m: int) -> AgroZone:
     return "highland"
 
 
-def list_crop_profiles() -> list[CropProfileSummary]:
+_SUITABILITY_TO_TRIAGE_CROP: dict[str, str] = {
+    "buncis": "bean",
+    "padi_sawah": "paddy",
+}
+
+
+def _is_triage_supported(
+    profile: CropProfile, active_triage_crops: AbstractSet[str] | None
+) -> bool:
+    if active_triage_crops is None:
+        return profile.leafsentry_triage_supported
+    triage_crop = _SUITABILITY_TO_TRIAGE_CROP.get(profile.crop_id)
+    return triage_crop is not None and triage_crop in active_triage_crops
+
+
+def list_crop_profiles(
+    *,
+    active_triage_crops: AbstractSet[str] | None = None,
+) -> list[CropProfileSummary]:
     """Return the transparent catalog of supported Indonesian smallholder crop rules."""
     return [
         CropProfileSummary(
@@ -248,7 +267,7 @@ def list_crop_profiles() -> list[CropProfileSummary]:
             optimal_elevation_max_m=profile.optimal_elevation_max_m,
             preferred_seasons=list(profile.preferred_seasons),
             preferred_drainage=list(profile.preferred_drainage),
-            leafsentry_triage_supported=profile.leafsentry_triage_supported,
+            leafsentry_triage_supported=_is_triage_supported(profile, active_triage_crops),
         )
         for profile in INDONESIA_CROP_PROFILES
     ]
@@ -261,6 +280,7 @@ def _score_profile(
     season: Season,
     soil_drainage: SoilDrainage,
     water_access: WaterAccess,
+    active_triage_crops: AbstractSet[str] | None = None,
 ) -> CropSuitabilityItem:
     risks: list[str] = []
 
@@ -312,7 +332,7 @@ def _score_profile(
         english_name=profile.english_name,
         suitability_tier=tier,
         score=score,
-        leafsentry_triage_supported=profile.leafsentry_triage_supported,
+        leafsentry_triage_supported=_is_triage_supported(profile, active_triage_crops),
         planting_notes=profile.planting_notes,
         risk_factors=risks,
     )
@@ -323,6 +343,7 @@ def evaluate_suitability(
     *,
     request_id: str,
     env_lookup: EnvironmentLookup | None = None,
+    active_triage_crops: AbstractSet[str] | None = None,
 ) -> SuitabilityResponse:
     """Evaluate Indonesian crop suitability or abstain cleanly when out of coverage."""
     abstention_reasons: list[str] = []
@@ -427,6 +448,7 @@ def evaluate_suitability(
                 season=resolved_season,
                 soil_drainage=request.soil_drainage,
                 water_access=request.water_access,
+                active_triage_crops=active_triage_crops,
             )
             for profile in INDONESIA_CROP_PROFILES
         ),
