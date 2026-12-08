@@ -8,24 +8,46 @@
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<header class="topbar"><a href="/">LeafSentry inspection console</a></header>
-<main class="console">
-<h1>API reference</h1>
-<p>One image, three supported bean-leaf classes, an accepted or abstained decision.</p>
-<h2>POST /v1/predictions</h2>
-<p>Send a multipart field named <code>file</code> containing JPEG, PNG, or WebP. Default maximum file size: 5 MiB. Filenames are not used for inference.</p>
-<pre>curl --fail-with-body -F 'file=@leaf.jpg;type=image/jpeg' http://127.0.0.1:8000/v1/predictions</pre>
-<p>HTTP 200 includes schema version, decision, prediction (only when accepted), class scores, confidence, margin, normalized entropy, quality findings, policy thresholds, model revision, and request ID.</p>
-<p>HTTP 413: upload too large. HTTP 415: unsupported type. HTTP 422: invalid input. HTTP 503: model unavailable. HTTP 500: internal or malformed model output.</p>
-<h2>Operations</h2>
-<ul>
-<li><code>GET /health/live</code>: process liveness; does not load weights.</li>
-<li><code>GET /health/ready</code>: 503 until a successful first inference loads the model; then 200.</li>
-<li><code>GET /v1/stats</code>: aggregate outcome counters and process uptime.</li>
-<li><code>GET /metrics</code>: Prometheus prediction outcomes and latency.</li>
-<li><a href="/openapi.json">GET /openapi.json</a>: complete machine-readable response schemas.</li>
-</ul>
-<p>Educational decision-support demo; this is not a field-validated diagnosis.</p>
-</main>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="/">
+        <img class="brand-icon" src="/static/favicon.svg" alt="" width="28" height="28">
+        <span class="brand-name">LeafSentry</span>
+      </a>
+      <a class="nav-link" href="/">Back to workbench</a>
+    </div>
+  </header>
+  <main class="shell">
+    <article class="pane docs-page">
+      <h1>API reference</h1>
+      <p>Uncertainty-aware leaf image triage and deterministic Indonesian crop suitability screening.</p>
+
+      <h2>POST /v1/predictions</h2>
+      <p>Send a multipart field named <code>file</code> containing JPEG, PNG, or WebP (max 5 MiB) and an optional query parameter <code>?crop=bean|paddy</code> (default <code>bean</code>). Unconfigured crops fail closed with HTTP 503 (<code>crop_model_unavailable</code>); unknown crops return HTTP 422 (<code>unsupported_crop</code>).</p>
+      <pre>curl --fail-with-body -F 'file=@leaf.jpg;type=image/jpeg' https://leafsentry.syd.my.id/v1/predictions</pre>
+
+      <h2>GET /v1/predictions/crops</h2>
+      <p>Returns visual triage crop readiness (<code>ready</code>, <code>not_ready</code>, or <code>unconfigured</code>), pinned model identity, class taxonomy, and scope boundaries.</p>
+
+      <h2>POST /v1/suitability</h2>
+      <p>Evaluates Indonesian agro-climatic crop suitability from coordinates, optional manual overrides, or automatic Open-Meteo elevation and 14-day rainfall lookup (<code>auto_lookup: true</code>). Coordinates outside Indonesia or above 2,600 m abstain cleanly.</p>
+      <pre>curl -s -X POST https://leafsentry.syd.my.id/v1/suitability \
+  -H 'Content-Type: application/json' \
+  -d '{"latitude": -6.81, "longitude": 107.61, "auto_lookup": true}'</pre>
+
+      <h2>GET /v1/suitability/crops</h2>
+      <p>Lists the 8 rule-based Indonesian smallholder crop profiles with elevation bands, season preferences, and drainage requirements.</p>
+
+      <h2>Operations</h2>
+      <ul>
+        <li><code>GET /health/live</code>: process liveness; does not load weights.</li>
+        <li><code>GET /health/ready</code>: HTTP 200 when the default model is loaded and ready.</li>
+        <li><code>GET /v1/stats</code>: aggregate outcome counters and process uptime.</li>
+        <li><code>GET /metrics</code>: Prometheus prediction outcomes and latency histograms.</li>
+        <li><a href="/openapi.json">GET /openapi.json</a>: machine-readable OpenAPI schema.</li>
+      </ul>
+      <p>Educational decision-support demo; this is not a field-validated diagnosis.</p>
+    </article>
+  </main>
 </body>
 </html>

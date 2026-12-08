@@ -27,12 +27,19 @@ def test_favicon_is_served_without_a_console_404() -> None:
 
 def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     static = resources.files("leafsentry").joinpath("static")
+    html = static.joinpath("index.html").read_text(encoding="utf-8")
     css = static.joinpath("app.css").read_text(encoding="utf-8")
     javascript = static.joinpath("app.js").read_text(encoding="utf-8")
 
     assert ":focus-visible" in css
     assert "prefers-reduced-motion" in css
     assert "@media (max-width:" in css
+    assert "IBM Plex Sans" in css
     assert "aria-busy" in javascript
     assert "fetch(" in javascript
     assert "innerHTML" not in javascript
+    assert "/v1/predictions/crops" in javascript
+    assert "/v1/suitability" in javascript
+    assert 'id="suitability-form"' in html
+    assert static.joinpath("fonts").joinpath("ibm-plex-sans-400.woff2").is_file()
+    assert static.joinpath("fonts").joinpath("ibm-plex-mono-400.woff2").is_file()
