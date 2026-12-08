@@ -7,6 +7,8 @@ const panelSuitability = document.querySelector("#panel-suitability");
 
 const form = document.querySelector("#upload-form");
 const fileInput = document.querySelector("#file-input");
+const cameraInput = document.querySelector("#camera-input");
+const cameraButton = document.querySelector("#camera-button");
 const dropZone = document.querySelector("#drop-zone");
 const inspectButton = document.querySelector("#inspect-button");
 const resetButton = document.querySelector("#reset-button");
@@ -40,6 +42,293 @@ const suitResult = document.querySelector("#suit-result");
 const geoButton = document.querySelector("#geo-button");
 const oobPreset = document.querySelector("#oob-preset");
 
+const I18N = {
+  en: {
+    tab_triage: "Leaf Triage",
+    tab_suitability: "Crop Suitability",
+    nav_docs: "API docs",
+    triage_title: "Leaf Disease Triage",
+    triage_lead:
+      "Upload a leaf photo to run image-quality checks and calibrated classification with selective abstention.",
+    policy_conf: "Min confidence",
+    policy_margin: "Min margin",
+    policy_limit: "Upload limit",
+    pane_input_title: "Input & crop model",
+    btn_clear: "Clear image",
+    label_target_crop: "Target crop",
+    crop_planned_title: "Planned crop · fail-closed gate",
+    drop_title: "Choose or drop a leaf photo",
+    drop_help: "JPEG, PNG, or WebP up to 5 MB · min 96 × 96 px",
+    capture_tip:
+      "Field tip: bright daylight, frame one leaf clearly, and hold steady to avoid blur.",
+    btn_camera: "Take photo",
+    btn_inspect: "Inspect image",
+    btn_inspecting: "Inspecting…",
+    sample_bean_label: "Try a bean sample",
+    sample_paddy_label: "Try a paddy sample",
+    sample_bean_clear: "Clear diseased leaf",
+    sample_bean_ambig: "Ambiguous leaf",
+    sample_bean_dark: "Underexposed photo",
+    sample_paddy_blast: "Rice blast leaf",
+    sample_paddy_healthy: "Healthy paddy leaf",
+    sample_paddy_ood: "Wrong plant · Bean (OOD)",
+    supported_classes: "Supported classes",
+    readout_title: "Inspection readout",
+    badge_waiting: "Waiting for image",
+    empty_triage_copy:
+      "Uploads pass through two deterministic gates before any class label is returned. Blurry, poorly exposed, or ambiguous photos abstain instead of returning a forced guess.",
+    step1_title: "Image quality gate",
+    step1_desc:
+      "Checks file signature, resolution bounds, brightness, contrast, and focus sharpness.",
+    step2_title: "Calibrated prediction & abstention",
+    step2_desc:
+      "Applies temperature scaling to revision-pinned logits and accepts only when confidence and top-two margin clear policy thresholds.",
+    reproduce_terminal: "Reproduce from terminal",
+    btn_copy_curl: "Copy curl",
+    btn_copied: "Copied",
+    metric_conf: "Confidence",
+    metric_margin: "Top-2 margin",
+    metric_entropy: "Entropy",
+    metric_latency: "Latency",
+    heading_class_probs: "Class probabilities",
+    heading_quality: "Image quality metrics",
+    audit_trace: "Audit trace",
+    trace_req: "Request ID",
+    trace_crop: "Crop",
+    trace_rev: "Model revision",
+    trace_policy: "Policy",
+    suit_title: "Indonesian Crop Suitability",
+    suit_lead:
+      "Rank smallholder crop compatibility from coordinates using live Open-Meteo elevation and 14-day rainfall lookup, validated for Indonesian agro-climate bounds (0–2,600 m).",
+    suit_input_title: "Location & field inputs",
+    btn_geo: "Use my location",
+    suit_sites_label: "Indonesian reference sites",
+    btn_oob: "Test out-of-bounds",
+    preset_lembang: "Lembang · Highland",
+    preset_karawang: "Karawang · Lowland",
+    preset_dieng: "Dieng · High-altitude",
+    field_lat: "Latitude",
+    field_lon: "Longitude",
+    field_drainage: "Soil drainage",
+    opt_moderate: "Moderate",
+    opt_well_drained: "Well drained",
+    opt_poor: "Poor / waterlogged",
+    field_water: "Water access",
+    opt_rainfed: "Rainfed (Tadah hujan)",
+    opt_irrigated: "Irrigated (Irigasi)",
+    field_auto: "Fetch elevation & 14-day rainfall from Open-Meteo",
+    override_summary: "Manual elevation & season overrides",
+    field_elev: "Elevation (m)",
+    field_season: "Season",
+    opt_season_auto: "Auto from rainfall",
+    opt_season_wet: "Wet (Musim hujan)",
+    opt_season_trans: "Transition (Pancaroba)",
+    opt_season_dry: "Dry (Musim kemarau)",
+    btn_screen: "Screen suitability",
+    btn_screening: "Screening…",
+    suit_readout_title: "Suitability readout",
+    badge_ready_screen: "Ready to screen",
+    empty_suit_copy:
+      "Select a reference site or enter coordinates to rank smallholder crops across Indonesian elevation bands. Coordinates outside Indonesia or above 2,600 m abstain cleanly.",
+    zone_lowland: "Lowland",
+    zone_midland: "Midland",
+    zone_highland: "Highland",
+    zone_oob: "Out of bounds",
+    env_elev: "Elevation",
+    env_rain: "14-day rainfall",
+    env_season: "Season",
+    env_field: "Field profile",
+    heading_ranked_crops: "Ranked crop compatibility",
+    scope_prefix: "Scope boundary:",
+    scope_body:
+      "Educational engineering demo. This is not a field-validated diagnosis and provides no treatment recommendation or substitute for local agricultural extension advice.",
+    status_ready: "Model ready",
+    status_standby: "Model on-demand",
+    status_unavailable: "API unavailable",
+    badge_active: "Active",
+    badge_ondemand: "On-demand",
+    badge_planned: "Planned · 503",
+    classes_word: "classes",
+    decision_accepted: "Accepted",
+    decision_abstained: "Abstained",
+    needs_review: "Needs human review",
+    accepted_reason:
+      "Prediction cleared both confidence and class-separation policy thresholds.",
+    abstained_prefix: "Abstained due to:",
+    no_scores_quality:
+      "No class scores were produced because the image stopped at the quality gate.",
+    quality_passed_copy:
+      "Image passed resolution, exposure, contrast, and sharpness gates.",
+    quality_failed_prefix: "Quality findings:",
+    qm_dimensions: "Dimensions",
+    qm_format: "Format",
+    qm_gate: "Quality gate",
+    qm_passed: "Passed",
+    qm_rejected: "Rejected",
+    qm_brightness: "Brightness",
+    qm_contrast: "Contrast",
+    qm_sharpness: "Sharpness",
+    msg_inspecting: "Inspecting image quality and calibrated uncertainty…",
+    msg_inspect_failed: "Inspection failed.",
+    msg_sample_failed: "Failed to load sample image.",
+    suit_zone_suffix: "zone",
+    suit_oob: "Out of coverage",
+    suit_ranked_suffix:
+      "Indonesian crop profiles ranked for this location and field profile.",
+    suit_provenance_prefix: "Environmental data source:",
+    suit_triage_avail: "Visual leaf triage available",
+    suit_open_triage: "Open Leaf Triage",
+    suit_resolving: "Resolving agro-climatic profile…",
+    suit_failed: "Suitability screening failed.",
+    geo_unsupported:
+      "Browser geolocation is not available; enter coordinates manually.",
+    geo_requesting: "Requesting browser location…",
+    geo_failed: "Location access declined or unavailable",
+  },
+  id: {
+    tab_triage: "Triase Daun",
+    tab_suitability: "Kesesuaian Tanaman",
+    nav_docs: "Dok. API",
+    triage_title: "Triase Penyakit Daun",
+    triage_lead:
+      "Unggah atau potret daun untuk cek kualitas foto dan klasifikasi terkalibrasi dengan penolakan otomatis (abstain) saat bukti lemah.",
+    policy_conf: "Kepercayaan min.",
+    policy_margin: "Margin min.",
+    policy_limit: "Batas unggah",
+    pane_input_title: "Input & model tanaman",
+    btn_clear: "Hapus foto",
+    label_target_crop: "Tanaman target",
+    crop_planned_title: "Tanaman terencana · fail-closed",
+    drop_title: "Pilih atau seret foto daun",
+    drop_help: "JPEG, PNG, atau WebP maks. 5 MB · min. 96 × 96 px",
+    capture_tip:
+      "Tips lapangan: cahaya alami terang, fokus pada 1 helai daun, dan tahan stabil agar tidak buram.",
+    btn_camera: "Ambil foto",
+    btn_inspect: "Periksa foto",
+    btn_inspecting: "Memeriksa…",
+    sample_bean_label: "Coba contoh daun buncis",
+    sample_paddy_label: "Coba contoh daun padi",
+    sample_bean_clear: "Daun sakit jelas",
+    sample_bean_ambig: "Daun ambigu",
+    sample_bean_dark: "Foto terlalu gelap",
+    sample_paddy_blast: "Daun blas padi",
+    sample_paddy_healthy: "Daun padi sehat",
+    sample_paddy_ood: "Salah tanaman · Buncis (OOD)",
+    supported_classes: "Kelas penyakit didukung",
+    readout_title: "Hasil pemeriksaan",
+    badge_waiting: "Menunggu foto",
+    empty_triage_copy:
+      "Setiap foto melewati dua gerbang deterministik sebelum label ditampilkan. Foto buram, terlalu gelap/terang, salah tanaman, atau ragu akan ditolak (abstain) alih-alih ditebak paksa.",
+    step1_title: "Gerbang kualitas foto",
+    step1_desc:
+      "Memeriksa format berkas, resolusi minimum, pencahayaan, kontras, dan ketajaman fokus.",
+    step2_title: "Prediksi terkalibrasi & abstain",
+    step2_desc:
+      "Menerapkan temperature scaling pada model terkunci dan hanya menerima prediksi jika kepercayaan serta margin kelas melewati ambang kebijakan.",
+    reproduce_terminal: "Uji ulang dari terminal",
+    btn_copy_curl: "Salin curl",
+    btn_copied: "Tersalin",
+    metric_conf: "Kepercayaan",
+    metric_margin: "Margin Top-2",
+    metric_entropy: "Entropi",
+    metric_latency: "Latensi",
+    heading_class_probs: "Probabilitas kelas",
+    heading_quality: "Metrik kualitas foto",
+    audit_trace: "Jejak audit",
+    trace_req: "ID Permintaan",
+    trace_crop: "Tanaman",
+    trace_rev: "Revisi model",
+    trace_policy: "Kebijakan",
+    suit_title: "Kesesuaian Tanaman Indonesia",
+    suit_lead:
+      "Urutkan kecocokan komoditas lahan berdasarkan koordinat memakai data elevasi dan curah hujan 14 hari Open-Meteo untuk zona agroklimat Indonesia (0–2.600 m).",
+    suit_input_title: "Lokasi & kondisi lahan",
+    btn_geo: "Gunakan lokasi saya",
+    suit_sites_label: "Contoh lokasi Indonesia",
+    btn_oob: "Uji luar wilayah",
+    preset_lembang: "Lembang · Dataran tinggi",
+    preset_karawang: "Karawang · Dataran rendah",
+    preset_dieng: "Dieng · Pegunungan",
+    field_lat: "Lintang (Latitude)",
+    field_lon: "Bujur (Longitude)",
+    field_drainage: "Drainase tanah",
+    opt_moderate: "Sedang",
+    opt_well_drained: "Baik (tidak menggenang)",
+    opt_poor: "Buruk / tergenang",
+    field_water: "Akses air",
+    opt_rainfed: "Tadah hujan",
+    opt_irrigated: "Irigasi",
+    field_auto: "Ambil elevasi & hujan 14 hari dari Open-Meteo",
+    override_summary: "Atur elevasi & musim secara manual",
+    field_elev: "Elevasi (mdpl)",
+    field_season: "Musim",
+    opt_season_auto: "Otomatis dari curah hujan",
+    opt_season_wet: "Musim hujan",
+    opt_season_trans: "Pancaroba",
+    opt_season_dry: "Musim kemarau",
+    btn_screen: "Periksa kesesuaian",
+    btn_screening: "Memproses…",
+    suit_readout_title: "Hasil kesesuaian lahan",
+    badge_ready_screen: "Siap diperiksa",
+    empty_suit_copy:
+      "Pilih contoh lokasi atau masukkan koordinat untuk melihat peringkat tanaman sesuai ketinggian lahan di Indonesia. Koordinat di luar Indonesia atau di atas 2.600 mdpl akan ditolak aman.",
+    zone_lowland: "Dataran rendah",
+    zone_midland: "Dataran menengah",
+    zone_highland: "Dataran tinggi",
+    zone_oob: "Luar cakupan",
+    env_elev: "Elevasi",
+    env_rain: "Hujan 14 hari",
+    env_season: "Musim",
+    env_field: "Profil lahan",
+    heading_ranked_crops: "Peringkat kecocokan tanaman",
+    scope_prefix: "Batas cakupan:",
+    scope_body:
+      "Demo rekayasa edukatif. Bukan diagnosis lapangan tervalidasi, bukan rekomendasi pestisida/pengobatan, dan tidak menggantikan saran PPL setempat.",
+    status_ready: "Model siap",
+    status_standby: "Model siap-panggil",
+    status_unavailable: "API tidak tersedia",
+    badge_active: "Aktif",
+    badge_ondemand: "Siap-panggil",
+    badge_planned: "Terencana · 503",
+    classes_word: "kelas",
+    decision_accepted: "Diterima",
+    decision_abstained: "Abstain",
+    needs_review: "Perlu pemeriksaan manual",
+    accepted_reason:
+      "Prediksi melewati ambang batas kepercayaan dan pemisahan kelas teratas.",
+    abstained_prefix: "Abstain karena:",
+    no_scores_quality:
+      "Skor kelas tidak dihitung karena foto berhenti di gerbang kualitas gambar.",
+    quality_passed_copy:
+      "Foto lolos pemeriksaan resolusi, pencahayaan, kontras, dan ketajaman.",
+    quality_failed_prefix: "Temuan kualitas:",
+    qm_dimensions: "Dimensi",
+    qm_format: "Format",
+    qm_gate: "Gerbang kualitas",
+    qm_passed: "Lolos",
+    qm_rejected: "Ditolak",
+    qm_brightness: "Kecerahan",
+    qm_contrast: "Kontras",
+    qm_sharpness: "Ketajaman",
+    msg_inspecting: "Memeriksa kualitas foto dan ketidakpastian model…",
+    msg_inspect_failed: "Pemeriksaan gagal.",
+    msg_sample_failed: "Gagal memuat foto contoh.",
+    suit_zone_suffix: "",
+    suit_oob: "Di luar cakupan wilayah",
+    suit_ranked_suffix:
+      "profil tanaman Indonesia diurutkan untuk lokasi dan kondisi lahan ini.",
+    suit_provenance_prefix: "Sumber data lingkungan:",
+    suit_triage_avail: "Triase visual daun tersedia",
+    suit_open_triage: "Buka Triase Daun",
+    suit_resolving: "Mengambil profil agroklimat…",
+    suit_failed: "Pemeriksaan kesesuaian gagal.",
+    geo_unsupported:
+      "Geolokasi browser tidak tersedia; masukkan koordinat secara manual.",
+    geo_requesting: "Meminta izin lokasi browser…",
+    geo_failed: "Akses lokasi ditolak atau tidak tersedia",
+  },
+};
+
 const DEFAULT_CROPS = [
   {
     crop: "bean",
@@ -71,43 +360,91 @@ const DEFAULT_CROPS = [
 ];
 
 const RISK_FACTOR_LABELS = {
-  off_season_wet: "Higher wet-season disease pressure",
-  off_season_dry: "Dry-season moisture stress risk",
-  off_season_transition: "Transitional weather variability",
-  marginal_elevation: "Near elevation limit for this crop",
-  outside_optimal_elevation: "Outside optimal elevation band",
-  suboptimal_drainage: "Drainage needs bed/ridge management",
-  poor_drainage: "High root-rot risk in poor drainage",
-  rainfed_dry_risk: "Needs supplemental irrigation in dry spells",
-  water_limited: "Water-limited under rainfed conditions",
+  en: {
+    off_season_wet: "Higher wet-season disease pressure",
+    off_season_dry: "Dry-season moisture stress risk",
+    off_season_transition: "Transitional weather variability",
+    marginal_elevation: "Near elevation limit for this crop",
+    outside_optimal_elevation: "Outside optimal elevation band",
+    suboptimal_drainage: "Drainage needs bed/ridge management",
+    poor_drainage: "High root-rot risk in poor drainage",
+    rainfed_dry_risk: "Needs supplemental irrigation in dry spells",
+    water_limited: "Water-limited under rainfed conditions",
+  },
+  id: {
+    off_season_wet: "Tekanan penyakit lebih tinggi saat musim hujan",
+    off_season_dry: "Risiko kekurangan air saat kemarau",
+    off_season_transition: "Cuaca pancaroba berubah-ubah",
+    marginal_elevation: "Mendekati batas ketinggian tanaman",
+    outside_optimal_elevation: "Di luar rentang ketinggian optimal",
+    suboptimal_drainage: "Drainase perlu guludan/bedengan",
+    poor_drainage: "Risiko busuk akar tinggi pada lahan tergenang",
+    rainfed_dry_risk: "Perlu irigasi tambahan saat kering",
+    water_limited: "Ketersediaan air terbatas di lahan tadah hujan",
+  },
+};
+
+const REASON_LABELS_ID = {
+  low_confidence: "kepercayaan model terlalu rendah",
+  ambiguous_top_classes: "dua kelas teratas masih ambigu",
+  quality_gate_failed: "kualitas foto tidak memenuhi syarat",
+  underexposed: "foto terlalu gelap",
+  overexposed: "foto terlalu terang / silau",
+  low_contrast: "kontras terlalu rendah",
+  blurry: "foto buram / kurang fokus",
+  low_resolution: "resolusi terlalu kecil",
+  outside_indonesia_bounds: "koordinat di luar wilayah Indonesia",
+  elevation_out_of_range: "ketinggian di luar rentang 0–2.600 mdpl",
+  weather_lookup_unavailable: "data cuaca/elevasi tidak tersedia",
 };
 
 const SOURCE_LABELS = {
-  open_meteo: "Open-Meteo live lookup",
-  open_meteo_cache: "Open-Meteo cached lookup",
-  manual: "Manual input",
+  en: {
+    open_meteo: "Open-Meteo live lookup",
+    open_meteo_cache: "Open-Meteo cached lookup",
+    manual: "Manual input",
+  },
+  id: {
+    open_meteo: "Data langsung Open-Meteo",
+    open_meteo_cache: "Cache Open-Meteo",
+    manual: "Input manual",
+  },
 };
 
 const FIELD_LABELS = {
-  moderate: "Moderate",
-  well_drained: "Well drained",
-  poor: "Poor",
-  rainfed: "Rainfed",
-  irrigated: "Irrigated",
+  en: {
+    moderate: "Moderate",
+    well_drained: "Well drained",
+    poor: "Poor",
+    rainfed: "Rainfed",
+    irrigated: "Irrigated",
+  },
+  id: {
+    moderate: "Sedang",
+    well_drained: "Drainase baik",
+    poor: "Tergenang",
+    rainfed: "Tadah hujan",
+    irrigated: "Irigasi",
+  },
 };
 
-let previewUrl = null;
-let triageCrops = DEFAULT_CROPS;
-let selectedCrop = "bean";
+const SEASON_LABELS_ID = {
+  wet: "Musim hujan",
+  transition: "Pancaroba",
+  dry: "Musim kemarau",
+};
 
-function setText(selector, value) {
-  const element = document.querySelector(selector);
-  if (element) element.textContent = value;
-}
+const ZONE_LABELS_ID = {
+  lowland: "Zona dataran rendah",
+  midland: "Zona dataran menengah",
+  highland: "Zona dataran tinggi",
+};
 
-function percent(value) {
-  return value === null || value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
-}
+const TIER_LABELS_ID = {
+  high: "Tinggi",
+  moderate: "Sedang",
+  low: "Rendah",
+};
 
 const DISEASE_DISPLAY_LABELS = {
   angular_leaf_spot: "Angular Leaf Spot · Bercak Daun Bersudut",
@@ -121,6 +458,41 @@ const DISEASE_DISPLAY_LABELS = {
   tungro: "Tungro · Virus Tungro",
 };
 
+let currentLang = detectInitialLang();
+let previewUrl = null;
+let selectedFile = null;
+let triageCrops = DEFAULT_CROPS;
+let selectedCrop = "bean";
+let lastPredictionPayload = null;
+let lastSuitabilityPayload = null;
+let lastReadinessState = { kind: "checking", shortRev: "" };
+
+function detectInitialLang() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("lang");
+    if (fromQuery === "id" || fromQuery === "en") return fromQuery;
+    const saved = window.localStorage.getItem("leafsentry_lang");
+    if (saved === "id" || saved === "en") return saved;
+  } catch (_error) {
+    // Ignore storage/URL errors in restricted contexts.
+  }
+  return "en";
+}
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+}
+
+function setText(selector, value) {
+  const element = document.querySelector(selector);
+  if (element) element.textContent = value;
+}
+
+function percent(value) {
+  return value === null || value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
+}
+
 function diseaseLabel(value) {
   return DISEASE_DISPLAY_LABELS[value] || titleCase(value);
 }
@@ -129,18 +501,56 @@ function humanLabel(value) {
   return String(value).replaceAll("_", " ");
 }
 
+function localizedReason(code) {
+  if (currentLang === "id" && REASON_LABELS_ID[code]) {
+    return REASON_LABELS_ID[code];
+  }
+  return humanLabel(code);
+}
+
 function titleCase(value) {
   const clean = humanLabel(value);
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "";
 }
 
 function humanRisk(code) {
-  return RISK_FACTOR_LABELS[code] || titleCase(code);
+  return (RISK_FACTOR_LABELS[currentLang] && RISK_FACTOR_LABELS[currentLang][code]) || titleCase(code);
 }
 
 function clearChildren(element) {
   while (element.firstChild) element.removeChild(element.firstChild);
 }
+
+function applyLanguage(lang, persist = true) {
+  currentLang = lang === "id" ? "id" : "en";
+  document.documentElement.lang = currentLang;
+  if (persist) {
+    try {
+      window.localStorage.setItem("leafsentry_lang", currentLang);
+    } catch (_error) {
+      // Ignore storage errors.
+    }
+  }
+  document.querySelectorAll(".lang-btn[data-lang]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.lang === currentLang));
+  });
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key) el.textContent = t(key);
+  });
+  renderCropSelector();
+  renderReadinessLabel();
+  if (lastPredictionPayload && !result.hidden) {
+    renderResult(lastPredictionPayload, false);
+  }
+  if (lastSuitabilityPayload && !suitResult.hidden) {
+    renderSuitability(lastSuitabilityPayload, false);
+  }
+}
+
+document.querySelectorAll(".lang-btn[data-lang]").forEach((btn) => {
+  btn.addEventListener("click", () => applyLanguage(btn.dataset.lang || "en"));
+});
 
 function activateMode(mode) {
   const isTriage = mode !== "suitability";
@@ -162,9 +572,9 @@ function getSelectedCropMeta() {
 }
 
 function cropBadgeSpec(status) {
-  if (status === "ready") return { text: "Active", cls: "badge-ok" };
-  if (status === "not_ready") return { text: "On-demand", cls: "badge-neutral" };
-  return { text: "Planned · 503", cls: "badge-warn" };
+  if (status === "ready") return { text: t("badge_active"), cls: "badge-ok" };
+  if (status === "not_ready") return { text: t("badge_ondemand"), cls: "badge-neutral" };
+  return { text: t("badge_planned"), cls: "badge-warn" };
 }
 
 function renderCropSelector() {
@@ -190,7 +600,7 @@ function renderCropSelector() {
 
     const sub = document.createElement("span");
     sub.className = "crop-option-sub";
-    sub.textContent = `${item.english_name} · ${item.labels.length} classes`;
+    sub.textContent = `${item.english_name} · ${item.labels.length} ${t("classes_word")}`;
 
     top.append(title, status);
     button.append(top, sub);
@@ -214,12 +624,14 @@ function renderCropSelector() {
   cropUnavailableNote.hidden = !isUnconfigured;
   if (isUnconfigured) {
     cropUnavailableBody.textContent =
-      `No calibrated ${active.english_name.toLowerCase()} weights are active yet. Submitting with crop=${active.crop} intentionally returns HTTP 503 (crop_model_unavailable) rather than running the bean classifier on the wrong plant.`;
+      currentLang === "id"
+        ? `Bobot model ${active.local_name.toLowerCase()} terkalibrasi belum aktif. Permintaan crop=${active.crop} sengaja mengembalikan HTTP 503 (crop_model_unavailable) agar tidak salah memakai model tanaman lain.`
+        : `No calibrated ${active.english_name.toLowerCase()} weights are active yet. Submitting with crop=${active.crop} intentionally returns HTTP 503 (crop_model_unavailable) rather than running the bean classifier on the wrong plant.`;
   }
 
   setText(
     "#sample-strip-label",
-    active.crop === "paddy" ? "Try a paddy sample" : "Try a bean sample",
+    active.crop === "paddy" ? t("sample_paddy_label") : t("sample_bean_label")
   );
   document.querySelectorAll(".sample-chip[data-crop]").forEach((chip) => {
     chip.hidden = chip.dataset.crop !== active.crop;
@@ -250,6 +662,7 @@ function clearSampleActive() {
 
 function setFile(file, activeSampleChip = null) {
   if (!file) return;
+  selectedFile = file;
   clearSampleActive();
   if (activeSampleChip) activeSampleChip.classList.add("active");
   if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -261,9 +674,10 @@ function setFile(file, activeSampleChip = null) {
   dropZone.hidden = true;
   resetButton.hidden = false;
   inspectButton.disabled = false;
-  inspectButton.textContent = "Inspect image";
+  inspectButton.textContent = t("btn_inspect");
   message.textContent = "";
   message.classList.remove("neutral");
+  lastPredictionPayload = null;
   result.hidden = true;
   resultEmpty.hidden = false;
 }
@@ -272,13 +686,16 @@ function resetConsole() {
   clearSampleActive();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
+  selectedFile = null;
+  lastPredictionPayload = null;
   form.reset();
+  if (cameraInput) cameraInput.value = "";
   previewImage.removeAttribute("src");
   previewShell.hidden = true;
   dropZone.hidden = false;
   resetButton.hidden = true;
   inspectButton.disabled = true;
-  inspectButton.textContent = "Inspect image";
+  inspectButton.textContent = t("btn_inspect");
   inspectButton.removeAttribute("aria-busy");
   message.textContent = "";
   message.classList.remove("neutral");
@@ -293,7 +710,7 @@ function renderScores(scores) {
   if (!scores || scores.length === 0) {
     const empty = document.createElement("p");
     empty.className = "sub-copy";
-    empty.textContent = "No class scores were produced because the image stopped at the quality gate.";
+    empty.textContent = t("no_scores_quality");
     list.appendChild(empty);
     return;
   }
@@ -327,18 +744,19 @@ function appendMetric(list, name, value) {
   list.appendChild(row);
 }
 
-function renderResult(payload) {
+function renderResult(payload, shouldFocus = true) {
+  lastPredictionPayload = payload;
   const accepted = payload.decision === "accepted";
   const badge = document.querySelector("#decision-badge");
-  badge.textContent = accepted ? "Accepted" : "Abstained";
+  badge.textContent = accepted ? t("decision_accepted") : t("decision_abstained");
   badge.className = `badge ${accepted ? "badge-ok" : "badge-warn"}`;
 
-  setText("#result-label", accepted ? diseaseLabel(payload.prediction) : "Needs human review");
+  setText("#result-label", accepted ? diseaseLabel(payload.prediction) : t("needs_review"));
   setText(
     "#result-reason",
     accepted
-      ? "Prediction cleared both confidence and class-separation policy thresholds."
-      : `Abstained due to: ${payload.abstention_reasons.map(humanLabel).join(", ")}.`
+      ? t("accepted_reason")
+      : `${t("abstained_prefix")} ${payload.abstention_reasons.map(localizedReason).join(", ")}.`
   );
   setText("#confidence-value", percent(payload.confidence));
   setText("#margin-value", percent(payload.margin));
@@ -350,19 +768,19 @@ function renderResult(payload) {
   setText(
     "#quality-summary",
     payload.quality.passed
-      ? "Image passed resolution, exposure, contrast, and sharpness gates."
-      : `Quality findings: ${findings.map(humanLabel).join(", ")}.`
+      ? t("quality_passed_copy")
+      : `${t("quality_failed_prefix")} ${findings.map(localizedReason).join(", ")}.`
   );
 
   const qualityList = document.querySelector("#quality-metrics");
   clearChildren(qualityList);
   const metrics = payload.quality.metrics;
-  appendMetric(qualityList, "Dimensions", `${metrics.width} × ${metrics.height}`);
-  appendMetric(qualityList, "Format", metrics.format);
-  appendMetric(qualityList, "Quality gate", payload.quality.passed ? "Passed" : "Rejected");
-  appendMetric(qualityList, "Brightness", metrics.mean_brightness.toFixed(1));
-  appendMetric(qualityList, "Contrast", metrics.contrast.toFixed(1));
-  appendMetric(qualityList, "Sharpness", metrics.sharpness.toFixed(1));
+  appendMetric(qualityList, t("qm_dimensions"), `${metrics.width} × ${metrics.height}`);
+  appendMetric(qualityList, t("qm_format"), metrics.format);
+  appendMetric(qualityList, t("qm_gate"), payload.quality.passed ? t("qm_passed") : t("qm_rejected"));
+  appendMetric(qualityList, t("qm_brightness"), metrics.mean_brightness.toFixed(1));
+  appendMetric(qualityList, t("qm_contrast"), metrics.contrast.toFixed(1));
+  appendMetric(qualityList, t("qm_sharpness"), metrics.sharpness.toFixed(1));
 
   setText("#request-id", payload.request_id);
   setText("#result-crop", payload.crop || selectedCrop);
@@ -374,10 +792,20 @@ function renderResult(payload) {
 
   resultEmpty.hidden = true;
   result.hidden = false;
-  result.focus({ preventScroll: true });
+  if (shouldFocus) {
+    result.focus({ preventScroll: true });
+  }
 }
 
 fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+if (cameraButton && cameraInput) {
+  cameraButton.addEventListener("click", () => cameraInput.click());
+  cameraInput.addEventListener("change", () => {
+    if (cameraInput.files && cameraInput.files[0]) {
+      setFile(cameraInput.files[0]);
+    }
+  });
+}
 resetButton.addEventListener("click", resetConsole);
 ["dragenter", "dragover"].forEach((eventName) => {
   dropZone.addEventListener(eventName, (event) => {
@@ -394,18 +822,22 @@ resetButton.addEventListener("click", resetConsole);
 dropZone.addEventListener("drop", (event) => {
   const file = event.dataTransfer.files[0];
   if (!file) return;
-  const transfer = new DataTransfer();
-  transfer.items.add(file);
-  fileInput.files = transfer.files;
+  try {
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    fileInput.files = transfer.files;
+  } catch (_error) {
+    // Fallback to selectedFile state.
+  }
   setFile(file);
 });
 
 copyCurlButton.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(curlSnippet.textContent || "");
-    copyCurlButton.textContent = "Copied";
+    copyCurlButton.textContent = t("btn_copied");
     setTimeout(() => {
-      copyCurlButton.textContent = "Copy curl";
+      copyCurlButton.textContent = t("btn_copy_curl");
     }, 1800);
   } catch (_error) {
     // Clipboard unavailable; snippet remains selectable.
@@ -418,11 +850,12 @@ async function runInspection(file) {
   sampleChips.forEach((chip) => {
     chip.disabled = true;
   });
+  if (cameraButton) cameraButton.disabled = true;
   inspectButton.disabled = true;
   inspectButton.setAttribute("aria-busy", "true");
-  inspectButton.textContent = "Inspecting…";
+  inspectButton.textContent = t("btn_inspecting");
   message.classList.add("neutral");
-  message.textContent = "Inspecting image quality and calibrated uncertainty…";
+  message.textContent = t("msg_inspecting");
   try {
     const data = new FormData();
     data.append("file", file);
@@ -431,7 +864,7 @@ async function runInspection(file) {
     const payload = await response.json();
     if (!response.ok) {
       const code = payload.error?.code ? ` (${payload.error.code})` : "";
-      throw new Error(`${payload.error?.message || "Inspection failed."}${code}`);
+      throw new Error(`${payload.error?.message || t("msg_inspect_failed")}${code}`);
     }
     message.textContent = "";
     message.classList.remove("neutral");
@@ -439,20 +872,21 @@ async function runInspection(file) {
     checkReadiness();
   } catch (error) {
     message.classList.remove("neutral");
-    message.textContent = error instanceof Error ? error.message : "Inspection failed.";
+    message.textContent = error instanceof Error ? error.message : t("msg_inspect_failed");
   } finally {
     sampleChips.forEach((chip) => {
       chip.disabled = false;
     });
+    if (cameraButton) cameraButton.disabled = false;
     inspectButton.disabled = false;
-    inspectButton.textContent = "Inspect image";
+    inspectButton.textContent = t("btn_inspect");
     inspectButton.removeAttribute("aria-busy");
   }
 }
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  runInspection(fileInput.files[0]);
+  runInspection(selectedFile || fileInput.files[0]);
 });
 
 document.querySelectorAll(".sample-chip").forEach((chip) => {
@@ -467,43 +901,50 @@ document.querySelectorAll(".sample-chip").forEach((chip) => {
     }
     try {
       const response = await fetch(sampleUrl);
-      if (!response.ok) throw new Error("Failed to load sample image.");
+      if (!response.ok) throw new Error(t("msg_sample_failed"));
       const blob = await response.blob();
       const sampleFile = new File([blob], filename, { type: blob.type || "image/jpeg" });
-      const transfer = new DataTransfer();
-      transfer.items.add(sampleFile);
-      fileInput.files = transfer.files;
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(sampleFile);
+        fileInput.files = transfer.files;
+      } catch (_error) {
+        // Fallback to selectedFile state.
+      }
       setFile(sampleFile, chip);
       await runInspection(sampleFile);
     } catch (error) {
       message.classList.remove("neutral");
-      message.textContent = error instanceof Error ? error.message : "Failed to load sample image.";
+      message.textContent = error instanceof Error ? error.message : t("msg_sample_failed");
     }
   });
 });
 
-function renderSuitability(payload) {
+function renderSuitability(payload, shouldFocus = true) {
+  lastSuitabilityPayload = payload;
   const accepted = payload.decision === "accepted";
   const badge = document.querySelector("#suit-decision-badge");
-  badge.textContent = accepted ? "Accepted" : "Abstained";
+  badge.textContent = accepted ? t("decision_accepted") : t("decision_abstained");
   badge.className = `badge ${accepted ? "badge-ok" : "badge-warn"}`;
 
-  setText(
-    "#suit-zone-label",
-    accepted ? `${titleCase(payload.agro_zone)} zone` : "Out of coverage"
-  );
+  const zoneText = accepted
+    ? currentLang === "id"
+      ? ZONE_LABELS_ID[payload.agro_zone] || titleCase(payload.agro_zone)
+      : `${titleCase(payload.agro_zone)} ${t("suit_zone_suffix")}`
+    : t("suit_oob");
+  setText("#suit-zone-label", zoneText);
   setText(
     "#suit-summary-copy",
     accepted
-      ? `${payload.recommendations.length} Indonesian crop profiles ranked for this location and field profile.`
-      : `Abstained due to: ${payload.abstention_reasons.map(humanLabel).join(", ")}.`
+      ? `${payload.recommendations.length} ${t("suit_ranked_suffix")}`
+      : `${t("abstained_prefix")} ${payload.abstention_reasons.map(localizedReason).join(", ")}.`
   );
 
   const env = payload.environment || {};
   setText(
     "#suit-env-elev",
     env.elevation_m !== null && env.elevation_m !== undefined
-      ? `${Number(env.elevation_m).toLocaleString("en-US")} m`
+      ? `${Number(env.elevation_m).toLocaleString(currentLang === "id" ? "id-ID" : "en-US")} m`
       : "—"
   );
   setText(
@@ -512,15 +953,22 @@ function renderSuitability(payload) {
       ? `${env.recent_14d_rainfall_mm.toFixed(1)} mm`
       : "—"
   );
-  setText("#suit-env-season", env.season ? titleCase(env.season) : "—");
-  const drainLabel = FIELD_LABELS[suitDrainage.value] || titleCase(suitDrainage.value);
-  const waterLabel = FIELD_LABELS[suitWater.value] || titleCase(suitWater.value);
+  const seasonText = env.season
+    ? currentLang === "id"
+      ? SEASON_LABELS_ID[env.season] || titleCase(env.season)
+      : titleCase(env.season)
+    : "—";
+  setText("#suit-env-season", seasonText);
+  const fieldMap = FIELD_LABELS[currentLang] || FIELD_LABELS.en;
+  const drainLabel = fieldMap[suitDrainage.value] || titleCase(suitDrainage.value);
+  const waterLabel = fieldMap[suitWater.value] || titleCase(suitWater.value);
   setText("#suit-env-field", `${drainLabel} · ${waterLabel}`);
 
-  const srcText = env.elevation_source ? SOURCE_LABELS[env.elevation_source] || titleCase(env.elevation_source) : "";
+  const srcMap = SOURCE_LABELS[currentLang] || SOURCE_LABELS.en;
+  const srcText = env.elevation_source ? srcMap[env.elevation_source] || titleCase(env.elevation_source) : "";
   setText(
     "#suit-provenance",
-    srcText ? `Environmental data source: ${srcText}.` : ""
+    srcText ? `${t("suit_provenance_prefix")} ${srcText}.` : ""
   );
 
   const recBlock = document.querySelector("#suit-rec-block");
@@ -558,7 +1006,11 @@ function renderSuitability(payload) {
             ? "badge-warn"
             : "badge-neutral";
       tier.className = `badge ${tierClass}`;
-      tier.textContent = `${titleCase(item.suitability_tier)} · ${scorePct}%`;
+      const tierWord =
+        currentLang === "id"
+          ? TIER_LABELS_ID[item.suitability_tier] || titleCase(item.suitability_tier)
+          : titleCase(item.suitability_tier);
+      tier.textContent = `${tierWord} · ${scorePct}%`;
 
       top.append(heading, tier);
 
@@ -593,12 +1045,12 @@ function renderSuitability(payload) {
 
         const tag = document.createElement("span");
         tag.className = "rec-triage-tag";
-        tag.textContent = "Visual leaf triage available";
+        tag.textContent = t("suit_triage_avail");
 
         const action = document.createElement("button");
         action.type = "button";
         action.className = "rec-action";
-        action.textContent = "Open Leaf Triage";
+        action.textContent = t("suit_open_triage");
         action.addEventListener("click", () => {
           selectedCrop = item.crop_id === "padi_sawah" ? "paddy" : "bean";
           renderCropSelector();
@@ -619,15 +1071,17 @@ function renderSuitability(payload) {
   setText("#suit-disclaimer", payload.disclaimer || "");
   suitEmpty.hidden = true;
   suitResult.hidden = false;
-  suitResult.focus({ preventScroll: true });
+  if (shouldFocus) {
+    suitResult.focus({ preventScroll: true });
+  }
 }
 
 async function runSuitability() {
   suitSubmit.disabled = true;
   suitSubmit.setAttribute("aria-busy", "true");
-  suitSubmit.textContent = "Screening…";
+  suitSubmit.textContent = t("btn_screening");
   suitMessage.classList.add("neutral");
-  suitMessage.textContent = "Resolving agro-climatic profile…";
+  suitMessage.textContent = t("suit_resolving");
 
   try {
     const body = {
@@ -651,17 +1105,17 @@ async function runSuitability() {
     });
     const payload = await response.json();
     if (!response.ok) {
-      throw new Error(payload.error?.message || `Suitability request failed (HTTP ${response.status}).`);
+      throw new Error(payload.error?.message || `${t("suit_failed")} (HTTP ${response.status}).`);
     }
     suitMessage.textContent = "";
     suitMessage.classList.remove("neutral");
     renderSuitability(payload);
   } catch (error) {
     suitMessage.classList.remove("neutral");
-    suitMessage.textContent = error instanceof Error ? error.message : "Suitability screening failed.";
+    suitMessage.textContent = error instanceof Error ? error.message : t("suit_failed");
   } finally {
     suitSubmit.disabled = false;
-    suitSubmit.textContent = "Screen suitability";
+    suitSubmit.textContent = t("btn_screen");
     suitSubmit.removeAttribute("aria-busy");
   }
 }
@@ -693,20 +1147,31 @@ if (oobPreset) {
 geoButton.addEventListener("click", () => {
   if (!navigator.geolocation) {
     suitMessage.classList.remove("neutral");
-    suitMessage.textContent = "Browser geolocation is not available; enter coordinates manually.";
+    suitMessage.textContent = t("geo_unsupported");
     return;
   }
   suitMessage.classList.add("neutral");
-  suitMessage.textContent = "Requesting browser location…";
+  suitMessage.textContent = t("geo_requesting");
   navigator.geolocation.getCurrentPosition(
     (pos) => selectLocationPreset(pos.coords.latitude.toFixed(4), pos.coords.longitude.toFixed(4), null),
     (err) => {
       suitMessage.classList.remove("neutral");
-      suitMessage.textContent = `Location access declined or unavailable (${err.message}).`;
+      suitMessage.textContent = `${t("geo_failed")} (${err.message}).`;
     },
     { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
   );
 });
+
+function renderReadinessLabel() {
+  if (lastReadinessState.kind === "ready") {
+    const suffix = lastReadinessState.shortRev ? ` · ${lastReadinessState.shortRev}` : "";
+    setText("#model-state-text", `${t("status_ready")}${suffix}`);
+  } else if (lastReadinessState.kind === "standby") {
+    setText("#model-state-text", t("status_standby"));
+  } else if (lastReadinessState.kind === "unavailable") {
+    setText("#model-state-text", t("status_unavailable"));
+  }
+}
 
 async function checkReadiness() {
   const state = document.querySelector("#model-state");
@@ -719,26 +1184,25 @@ async function checkReadiness() {
     state.classList.toggle("standby", isStandby);
     state.classList.toggle("unavailable", !isReady && !isStandby);
     const shortRev = payload.model && payload.model.revision ? payload.model.revision.slice(0, 8) : "";
-    if (isReady) {
-      setText("#model-state-text", `Model ready${shortRev ? ` · ${shortRev}` : ""}`);
-    } else if (isStandby) {
-      setText("#model-state-text", "Model on-demand");
-    } else {
-      setText("#model-state-text", "API unavailable");
-    }
+    lastReadinessState = {
+      kind: isReady ? "ready" : isStandby ? "standby" : "unavailable",
+      shortRev,
+    };
+    renderReadinessLabel();
     if (payload.model && payload.model.revision) {
       state.title = `${payload.model.id} @ ${payload.model.revision}`;
     }
   } catch (_error) {
     state.classList.remove("ready", "standby");
     state.classList.add("unavailable");
-    setText("#model-state-text", "API unavailable");
+    lastReadinessState = { kind: "unavailable", shortRev: "" };
+    renderReadinessLabel();
   }
 }
 
 if (window.location.hash === "#suitability") {
   activateMode("suitability");
 }
-renderCropSelector();
+applyLanguage(currentLang, false);
 loadCropRegistry();
 checkReadiness();
