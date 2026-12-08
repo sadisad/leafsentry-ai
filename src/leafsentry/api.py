@@ -20,6 +20,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_l
 from starlette.concurrency import run_in_threadpool
 
 from leafsentry.config import Settings
+from leafsentry.env_lookup import EnvironmentLookup, OpenMeteoClient
 from leafsentry.errors import LeafSentryError, ModelUnavailableError
 from leafsentry.metrics import Metrics
 from leafsentry.prediction import Predictor
@@ -82,9 +83,11 @@ def create_app(
     settings: Settings | None = None,
     predictor: Predictor | None = None,
     registry: CollectorRegistry | None = None,
+    env_lookup: EnvironmentLookup | None = None,
 ) -> FastAPI:
     runtime_settings = settings or Settings.from_env()
     runtime_predictor = predictor or _default_predictor(runtime_settings)
+    runtime_env_lookup: EnvironmentLookup = env_lookup or OpenMeteoClient()
     service = LeafSentryService(settings=runtime_settings, predictor=runtime_predictor)
     metrics = Metrics(registry or CollectorRegistry())
     inference_limiter = CapacityLimiter(1)
@@ -263,7 +266,12 @@ def create_app(
     )
     async def suitability(request: Request, payload: SuitabilityRequest) -> SuitabilityResponse:
         request_id = _request_id(request)
-        response = evaluate_suitability(payload, request_id=request_id)
+        response = await run_in_threadpool(
+            evaluate_suitability,
+            payload,
+            request_id=request_id,
+            env_lookup=runtime_env_lookup,
+        )
         _LOGGER.info(
             "suitability request_id=%s decision=%s agro_zone=%s",
             request_id,

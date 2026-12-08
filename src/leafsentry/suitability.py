@@ -11,10 +11,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from leafsentry.env_lookup import (
+    EnvironmentLookup,
+    EnvironmentLookupError,
+    EnvironmentSnapshot,
+)
 from leafsentry.schemas import (
     CropProfileSummary,
     CropSuitabilityItem,
     Decision,
+    EnvironmentResolution,
     SuitabilityRequest,
     SuitabilityResponse,
 )
@@ -248,36 +254,39 @@ def list_crop_profiles() -> list[CropProfileSummary]:
     ]
 
 
-def _score_profile(profile: CropProfile, request: SuitabilityRequest) -> CropSuitabilityItem:
+def _score_profile(
+    profile: CropProfile,
+    *,
+    elevation_m: int,
+    season: Season,
+    soil_drainage: SoilDrainage,
+    water_access: WaterAccess,
+) -> CropSuitabilityItem:
     risks: list[str] = []
 
-    if profile.optimal_elevation_min_m <= request.elevation_m <= profile.optimal_elevation_max_m:
+    if profile.optimal_elevation_min_m <= elevation_m <= profile.optimal_elevation_max_m:
         elevation_score = 0.45
-    elif (
-        profile.tolerable_elevation_min_m
-        <= request.elevation_m
-        <= profile.tolerable_elevation_max_m
-    ):
+    elif profile.tolerable_elevation_min_m <= elevation_m <= profile.tolerable_elevation_max_m:
         elevation_score = 0.25
         risks.append("marginal_elevation")
     else:
         elevation_score = 0.0
         risks.append("outside_elevation_band")
 
-    if request.season in profile.preferred_seasons:
+    if season in profile.preferred_seasons:
         season_score = 0.25
     else:
         season_score = 0.10
-        risks.append(f"off_season_{request.season}")
+        risks.append(f"off_season_{season}")
 
-    if request.soil_drainage in profile.preferred_drainage:
+    if soil_drainage in profile.preferred_drainage:
         drainage_score = 0.20
     else:
         drainage_score = 0.05
-        risks.append(f"suboptimal_drainage_{request.soil_drainage}")
+        risks.append(f"suboptimal_drainage_{soil_drainage}")
 
-    if request.season == "dry" and profile.needs_irrigation_in_dry:
-        if request.water_access == "irrigated":
+    if season == "dry" and profile.needs_irrigation_in_dry:
+        if water_access == "irrigated":
             water_score = 0.10
         else:
             water_score = 0.0
@@ -309,7 +318,12 @@ def _score_profile(profile: CropProfile, request: SuitabilityRequest) -> CropSui
     )
 
 
-def evaluate_suitability(request: SuitabilityRequest, *, request_id: str) -> SuitabilityResponse:
+def evaluate_suitability(
+    request: SuitabilityRequest,
+    *,
+    request_id: str,
+    env_lookup: EnvironmentLookup | None = None,
+) -> SuitabilityResponse:
     """Evaluate Indonesian crop suitability or abstain cleanly when out of coverage."""
     abstention_reasons: list[str] = []
 
@@ -319,7 +333,7 @@ def evaluate_suitability(request: SuitabilityRequest, *, request_id: str) -> Sui
     ):
         abstention_reasons.append("out_of_coverage_region")
 
-    if request.elevation_m > MAX_SUPPORTED_ELEVATION_M:
+    if request.elevation_m is not None and request.elevation_m > MAX_SUPPORTED_ELEVATION_M:
         abstention_reasons.append("extreme_elevation")
 
     if abstention_reasons:
@@ -327,19 +341,102 @@ def evaluate_suitability(request: SuitabilityRequest, *, request_id: str) -> Sui
             request_id=request_id,
             decision=Decision.ABSTAINED,
             agro_zone=None,
+            environment=None,
             recommendations=[],
             abstention_reasons=abstention_reasons,
         )
 
-    zone = classify_agro_zone(request.elevation_m)
+    needs_lookup = request.auto_lookup or request.elevation_m is None or request.season is None
+    snapshot: EnvironmentSnapshot | None = None
+    lookup_failed = False
+
+    if needs_lookup:
+        if env_lookup is None:
+            lookup_failed = True
+        else:
+            try:
+                snapshot = env_lookup.lookup(
+                    latitude=request.latitude,
+                    longitude=request.longitude,
+                )
+            except EnvironmentLookupError:
+                lookup_failed = True
+
+    resolved_elevation: int | None
+    elevation_source: Literal["manual", "open_meteo", "open_meteo_cache"] | None
+    resolved_season: Season | None
+    season_source: Literal["manual", "open_meteo", "open_meteo_cache"] | None
+    recent_rainfall_mm = snapshot.recent_14d_rainfall_mm if snapshot is not None else None
+
+    if snapshot is not None and (request.auto_lookup or request.elevation_m is None):
+        resolved_elevation = snapshot.elevation_m
+        elevation_source = snapshot.source
+    elif request.elevation_m is not None:
+        resolved_elevation = request.elevation_m
+        elevation_source = "manual"
+    else:
+        resolved_elevation = None
+        elevation_source = None
+
+    if snapshot is not None and (request.auto_lookup or request.season is None):
+        resolved_season = snapshot.inferred_season
+        season_source = snapshot.source
+    elif request.season is not None:
+        resolved_season = request.season
+        season_source = "manual"
+    else:
+        resolved_season = None
+        season_source = None
+
+    fallback_used = lookup_failed and resolved_elevation is not None and resolved_season is not None
+    environment = EnvironmentResolution(
+        elevation_m=resolved_elevation,
+        elevation_source=elevation_source,
+        season=resolved_season,
+        season_source=season_source,
+        recent_14d_rainfall_mm=recent_rainfall_mm,
+        lookup_fallback_used=fallback_used,
+    )
+
+    if resolved_elevation is None or resolved_season is None:
+        return SuitabilityResponse(
+            request_id=request_id,
+            decision=Decision.ABSTAINED,
+            agro_zone=None,
+            environment=environment,
+            recommendations=[],
+            abstention_reasons=["environment_lookup_unavailable"],
+        )
+
+    if resolved_elevation > MAX_SUPPORTED_ELEVATION_M:
+        return SuitabilityResponse(
+            request_id=request_id,
+            decision=Decision.ABSTAINED,
+            agro_zone=None,
+            environment=environment,
+            recommendations=[],
+            abstention_reasons=["extreme_elevation"],
+        )
+
+    zone = classify_agro_zone(resolved_elevation)
     ranked = sorted(
-        (_score_profile(profile, request) for profile in INDONESIA_CROP_PROFILES),
+        (
+            _score_profile(
+                profile,
+                elevation_m=resolved_elevation,
+                season=resolved_season,
+                soil_drainage=request.soil_drainage,
+                water_access=request.water_access,
+            )
+            for profile in INDONESIA_CROP_PROFILES
+        ),
         key=lambda item: (-item.score, item.crop_id),
     )
     return SuitabilityResponse(
         request_id=request_id,
         decision=Decision.ACCEPTED,
         agro_zone=zone,
+        environment=environment,
         recommendations=ranked,
         abstention_reasons=[],
     )
