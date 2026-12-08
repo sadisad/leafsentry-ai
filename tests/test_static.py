@@ -48,3 +48,6 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert static.joinpath("samples").joinpath("accepted-angular-leaf-spot.jpg").is_file()
     assert static.joinpath("samples").joinpath("abstained-ambiguous-leaf.jpg").is_file()
     assert static.joinpath("samples").joinpath("abstained-underexposed.jpg").is_file()
+    assert static.joinpath("samples").joinpath("paddy-blast.jpg").is_file()
+    assert static.joinpath("samples").joinpath("paddy-healthy.jpg").is_file()
+    assert static.joinpath("samples").joinpath("ATTRIBUTION.md").is_file()

@@ -109,6 +109,22 @@ function percent(value) {
   return value === null || value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 
+const DISEASE_DISPLAY_LABELS = {
+  angular_leaf_spot: "Angular Leaf Spot · Bercak Daun Bersudut",
+  bean_rust: "Bean Rust · Karat Daun",
+  healthy: "Healthy · Sehat",
+  bacterial_leaf_blight: "Bacterial Leaf Blight · Hawar Daun Bakteri",
+  blast: "Blast · Blas Padi",
+  brown_spot: "Brown Spot · Bercak Coklat",
+  downy_mildew: "Downy Mildew · Bulai",
+  normal: "Normal · Sehat",
+  tungro: "Tungro · Virus Tungro",
+};
+
+function diseaseLabel(value) {
+  return DISEASE_DISPLAY_LABELS[value] || titleCase(value);
+}
+
 function humanLabel(value) {
   return String(value).replaceAll("_", " ");
 }
@@ -202,9 +218,12 @@ function renderCropSelector() {
   }
 
   setText(
-    ".sample-strip-label",
-    active.crop === "paddy" ? "Try a bean sample (cross-crop OOD check)" : "Try a sample",
+    "#sample-strip-label",
+    active.crop === "paddy" ? "Try a paddy sample" : "Try a bean sample",
   );
+  document.querySelectorAll(".sample-chip[data-crop]").forEach((chip) => {
+    chip.hidden = chip.dataset.crop !== active.crop;
+  });
 
   curlSnippet.textContent = `curl --fail-with-body \\\n  -F 'file=@leaf.jpg' \\\n  '${window.location.origin}/v1/predictions?crop=${encodeURIComponent(active.crop)}'`;
 }
@@ -289,7 +308,7 @@ function renderScores(scores) {
     track.className = "score-track";
     fill.className = "score-fill";
     value.className = "score-value";
-    label.textContent = humanLabel(score.label);
+    label.textContent = diseaseLabel(score.label);
     fill.style.width = `${Math.max(0, Math.min(100, score.probability * 100))}%`;
     value.textContent = percent(score.probability);
     track.appendChild(fill);
@@ -314,7 +333,7 @@ function renderResult(payload) {
   badge.textContent = accepted ? "Accepted" : "Abstained";
   badge.className = `badge ${accepted ? "badge-ok" : "badge-warn"}`;
 
-  setText("#result-label", accepted ? humanLabel(payload.prediction) : "Needs human review");
+  setText("#result-label", accepted ? diseaseLabel(payload.prediction) : "Needs human review");
   setText(
     "#result-reason",
     accepted
@@ -440,9 +459,10 @@ document.querySelectorAll(".sample-chip").forEach((chip) => {
   chip.addEventListener("click", async () => {
     const sampleUrl = chip.dataset.sample;
     const filename = chip.dataset.filename || "sample.jpg";
+    const chipCrop = chip.dataset.crop || "bean";
     if (!sampleUrl) return;
-    if (selectedCrop !== "bean") {
-      selectedCrop = "bean";
+    if (selectedCrop !== chipCrop) {
+      selectedCrop = chipCrop;
       renderCropSelector();
     }
     try {

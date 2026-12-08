@@ -112,11 +112,14 @@
           </form>
 
           <div class="sample-strip" aria-label="One-click test samples">
-            <span class="sample-label">Try a sample</span>
-            <div class="sample-row">
-              <button type="button" class="sample-chip" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="accepted-angular-leaf-spot.jpg">Clear diseased leaf</button>
-              <button type="button" class="sample-chip" data-sample="/static/samples/abstained-ambiguous-leaf.jpg" data-filename="abstained-ambiguous-leaf.jpg">Ambiguous leaf</button>
-              <button type="button" class="sample-chip" data-sample="/static/samples/abstained-underexposed.jpg" data-filename="abstained-underexposed.jpg">Underexposed photo</button>
+            <span class="sample-label" id="sample-strip-label">Try a bean sample</span>
+            <div class="sample-row" id="sample-row">
+              <button type="button" class="sample-chip" data-crop="bean" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="accepted-angular-leaf-spot.jpg">Clear diseased leaf</button>
+              <button type="button" class="sample-chip" data-crop="bean" data-sample="/static/samples/abstained-ambiguous-leaf.jpg" data-filename="abstained-ambiguous-leaf.jpg">Ambiguous leaf</button>
+              <button type="button" class="sample-chip" data-crop="bean" data-sample="/static/samples/abstained-underexposed.jpg" data-filename="abstained-underexposed.jpg">Underexposed photo</button>
+              <button type="button" class="sample-chip" data-crop="paddy" data-sample="/static/samples/paddy-blast.jpg" data-filename="paddy-blast.jpg" hidden>Rice blast leaf</button>
+              <button type="button" class="sample-chip" data-crop="paddy" data-sample="/static/samples/paddy-healthy.jpg" data-filename="paddy-healthy.jpg" hidden>Healthy paddy leaf</button>
+              <button type="button" class="sample-chip" data-crop="paddy" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="ood-bean-on-paddy.jpg" hidden>Wrong plant · Bean (OOD)</button>
             </div>
           </div>
 
