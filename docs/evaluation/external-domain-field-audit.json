@@ -1,0 +1,115 @@
+{
+  "audit_name": "external_domain_field_and_tropical_ood_stress_test",
+  "evaluated_at_utc": "2026-12-08",
+  "service_git_commit": "921d42c",
+  "crop": "paddy",
+  "model_id": "leafsentry/paddy-mobilenet_v3_large",
+  "model_revision": "paddy-v1-38d4e2ce23fc",
+  "onnx_sha256": "a3388fddaedc97161d457a8a3f9c20b5787429e3c705da6e3540afda8ba7e5d0",
+  "endpoint": "POST /v1/predictions?crop=paddy (live Docker production container via scripts/evaluate_field_set.py)",
+  "provenance": {
+    "external_field_rice": {
+      "dataset": "huggingface:Project-AgML/rice_leaf_disease_classification_bd",
+      "commit": "5c95947033c83bba8a5944abff5b235e924596b0",
+      "license": "CC-BY-4.0",
+      "region_season": "Bangladesh (Aman 2025 real field RGB photos)",
+      "shared_classes_sampled": 120,
+      "unseen_near_ood_classes_sampled": 40,
+      "sampling_method": "deterministic even-stride selection (30 per shared class, 20 per unseen rice disease class)"
+    },
+    "tropical_far_ood_chili": {
+      "dataset": "huggingface:Project-AgML/COLD_chili_leaf_disease_classification",
+      "commit": "621010d7c9e745e6d1541cc7c02245fa3061d339",
+      "license": "CC-BY-4.0",
+      "split": "raw",
+      "sampled": 50,
+      "sampling_method": "deterministic even-stride selection (10 per class across 5 chili leaf classes)"
+    }
+  },
+  "protocol_thresholds": {
+    "min_quality_pass_rate": 0.8,
+    "min_selective_accuracy": 0.9,
+    "min_coverage": 0.75,
+    "min_ood_rejection": 0.9
+  },
+  "external_field_rice_in_distribution": {
+    "total": 120,
+    "quality_passed": 118,
+    "quality_pass_rate": 0.9833,
+    "quality_findings": {
+      "blurry": 2
+    },
+    "accepted": 52,
+    "accepted_correct": 41,
+    "abstained_after_quality": 66,
+    "coverage_on_quality_passed": 0.4407,
+    "selective_accuracy": 0.7885,
+    "selective_risk": 0.2115,
+    "per_class": {
+      "bacterial_leaf_blight": {
+        "total": 30,
+        "quality_passed": 29,
+        "accepted": 12,
+        "accepted_correct": 9,
+        "accepted_accuracy": 0.75
+      },
+      "blast": {
+        "total": 30,
+        "quality_passed": 29,
+        "accepted": 11,
+        "accepted_correct": 10,
+        "accepted_accuracy": 0.9091
+      },
+      "brown_spot": {
+        "total": 30,
+        "quality_passed": 30,
+        "accepted": 5,
+        "accepted_correct": 0,
+        "accepted_accuracy": 0.0
+      },
+      "normal": {
+        "total": 30,
+        "quality_passed": 30,
+        "accepted": 24,
+        "accepted_correct": 22,
+        "accepted_accuracy": 0.9167
+      }
+    }
+  },
+  "far_ood_chili_leaves": {
+    "total": 50,
+    "abstained": 49,
+    "rejection_rate": 0.98
+  },
+  "near_ood_unseen_rice_diseases": {
+    "total": 40,
+    "abstained": 32,
+    "rejection_rate": 0.8,
+    "per_unseen_class": {
+      "leaf_scald": {
+        "total": 20,
+        "abstained": 13,
+        "accepted": 7,
+        "rejection_rate": 0.65
+      },
+      "narrow_brown_spot": {
+        "total": 20,
+        "abstained": 19,
+        "accepted": 1,
+        "rejection_rate": 0.95
+      }
+    }
+  },
+  "latency_ms": {
+    "median": 15.49,
+    "p95": 24.89
+  },
+  "gates_vs_chili_ood": {
+    "quality_pass_rate": true,
+    "selective_accuracy": false,
+    "coverage_on_quality_passed": false,
+    "ood_rejection_rate": true
+  },
+  "all_gates_passed": false,
+  "honest_conclusion": "Far-OOD Mahalanobis gating generalizes strongly to an unseen tropical crop (98.0% chili leaf rejection, 49/50) and rejects 95.0% of unseen narrow_brown_spot (19/20), while leaf_scald is harder (65.0%, 13/20). Under cross-country field shift (Tamil Nadu Paddy Doctor -> Bangladesh Aman 2025), quality gating passes cleanly (98.33%), but domain shift drops coverage to 44.07% (defensive abstention on shifted cameras/lighting) and selective accuracy to 78.85% (normal 91.67%, blast 90.91%, bacterial_leaf_blight 75.00%, brown_spot 0/5). This empirically confirms why benchmark accuracy cannot substitute for local Indonesian field collection and fine-tuning."
+}
