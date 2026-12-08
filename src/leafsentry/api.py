@@ -24,13 +24,17 @@ from leafsentry.errors import LeafSentryError, ModelUnavailableError
 from leafsentry.metrics import Metrics
 from leafsentry.prediction import Predictor
 from leafsentry.schemas import (
+    CropCatalogResponse,
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
     PredictionResponse,
     StatsResponse,
+    SuitabilityRequest,
+    SuitabilityResponse,
 )
 from leafsentry.service import LeafSentryService
+from leafsentry.suitability import evaluate_suitability, list_crop_profiles
 
 _LOGGER = logging.getLogger("leafsentry.api")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -139,10 +143,15 @@ def create_app(
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(request: Request, _: RequestValidationError) -> JSONResponse:
         request_id = _request_id(request)
+        message = (
+            "A multipart image field named 'file' is required."
+            if request.url.path == "/v1/predictions"
+            else "Request payload failed schema validation."
+        )
         payload = ErrorResponse(
             error=ErrorDetail(
                 code="invalid_request",
-                message="A multipart image field named 'file' is required.",
+                message=message,
                 request_id=request_id,
             )
         )
@@ -236,6 +245,30 @@ def create_app(
             request_id,
             response.decision.value,
             (time.perf_counter() - started) * 1_000.0,
+        )
+        return response
+
+    @app.get(
+        "/v1/suitability/crops",
+        response_model=CropCatalogResponse,
+        tags=["suitability"],
+    )
+    async def suitability_crops() -> CropCatalogResponse:
+        return CropCatalogResponse(crops=list_crop_profiles())
+
+    @app.post(
+        "/v1/suitability",
+        response_model=SuitabilityResponse,
+        tags=["suitability"],
+    )
+    async def suitability(request: Request, payload: SuitabilityRequest) -> SuitabilityResponse:
+        request_id = _request_id(request)
+        response = evaluate_suitability(payload, request_id=request_id)
+        _LOGGER.info(
+            "suitability request_id=%s decision=%s agro_zone=%s",
+            request_id,
+            response.decision.value,
+            response.agro_zone or "none",
         )
         return response
 
