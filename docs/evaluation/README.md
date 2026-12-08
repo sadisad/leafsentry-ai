@@ -67,11 +67,30 @@ The bean model made 4 top-1 errors. The default policy abstained on one of them 
 
 At confidence `0.80` (margin `0.20`), coverage is `98.438%` and selective risk `1.587%`. At confidence `0.90`, coverage is `92.188%` and risk `1.695%`. At confidence `0.95`, coverage drops to `28.906%` with zero observed errors in that small accepted subset. This sweep is descriptive only; zero errors in a small subset is not evidence of zero population risk.
 
-## 3. Indonesian field validation protocol (next gate)
+## 3. Independent external-domain field & tropical OOD stress test (`crop=paddy`)
+
+[Full stress-test report](external-domain-field-audit.json) run end-to-end against the live production Docker HTTP API (`POST /v1/predictions?crop=paddy`, commit `921d42c`) via `scripts/evaluate_field_set.py` using **210 unseen CC-BY-4.0 field photos** with zero overlap against Tamil Nadu Paddy Doctor or Makerere Beans:
+
+- **External-domain field rice (`120` images):** deterministic 30/class sample from Bangladesh Aman 2025 real field imagery (`Project-AgML/rice_leaf_disease_classification_bd@5c959470`, CC-BY-4.0) across the 4 shared classes (`bacterial_leaf_blight`, `blast`, `brown_spot`, `normal`).
+- **Far-OOD unseen tropical crop (`50` images):** deterministic 10/class sample from raw chili leaves (`Project-AgML/COLD_chili_leaf_disease_classification@621010d7`, CC-BY-4.0) — a crop never seen during training or Mahalanobis threshold tuning.
+- **Near-OOD unseen rice diseases (`40` images):** deterministic 20/class sample of two Bangladesh rice diseases excluded from LeafSentry's 6-class taxonomy (`leaf_scald` and `narrow_brown_spot`).
+
+| Stress-test dimension | Protocol gate | Observed result | Status |
+|---|---:|---:|---|
+| Image-quality gate pass rate (`120` Bangladesh field photos) | `>= 80.0%` | **`98.33%`** (`118 / 120`, 2 blurry caught) | Pass |
+| Far-OOD rejection on unseen **chili leaves** (`50` images) | `>= 90.0%` | **`98.00%`** (`49 / 50` abstained) | Pass |
+| Near-OOD rejection on unseen rice diseases (`40` images) | `>= 90.0%` | `80.00%` (`narrow_brown_spot` **95.0%**, `leaf_scald` 65.0%) | Fail |
+| Cross-country coverage on quality-passed Bangladesh rice | `>= 75.0%` | `44.07%` (`52` accepted, `66` defensively abstained) | Fail |
+| Cross-country selective accuracy (`52` accepted predictions) | `>= 90.0%` | `78.85%` (`normal` **91.67%**, `blast` **90.91%**, `bacterial_leaf_blight` 75.00%, `brown_spot` 0/5) | Fail |
+| End-to-end live HTTP latency (median / P95) | `P95 <= 400 ms` | **`15.49 ms` / `24.89 ms`** | Pass |
+
+**Takeaway:** The in-graph Mahalanobis OOD gate generalizes strongly to an unseen tropical crop (`98.0%` chili rejection) and defensively abstains on `55.9%` of cross-country shifted paddy photos rather than guessing blindly, while holding `>90%` selective accuracy on accepted `blast` and `normal` leaves. However, cross-country domain shift sharply reduces coverage and breaks `brown_spot` (`0/5` accepted correct, `25/30` abstained) — empirically confirming why local Indonesian field data collection and domain fine-tuning are required before claiming field validity.
+
+## 4. Indonesian field validation protocol (next gate)
 
 [`INDONESIA_FIELD_PROTOCOL.md`](INDONESIA_FIELD_PROTOCOL.md) defines the zero-leakage collection and scoring checklist for real Indonesian smartphone photos (in-distribution paddy leaves plus local non-paddy distractors such as chili, maize, cassava, weeds, soil, and hand shots) using `scripts/evaluate_field_set.py` directly against the live HTTP inference boundary (exercising EXIF normalization, image-quality gating, and Mahalanobis OOD end-to-end).
 
-## 4. Wiring smoke, synthetic fixture, and engineering checks
+## 5. Wiring smoke, synthetic fixture, and engineering checks
 
 - **Three-sample wiring smoke ([`model-smoke.json`](model-smoke.json)):** proves real CPU model loading, preprocessing, label mapping, and score-policy wiring on three checksum-verified examples.
 - **Synthetic metric fixture ([`example-report.json`](example-report.json)):** derived from `examples/predictions.example.jsonl` to validate metric semantics (not a model-performance result).
