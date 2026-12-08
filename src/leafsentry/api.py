@@ -6,13 +6,13 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
 from anyio import CapacityLimiter
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -33,8 +33,10 @@ from leafsentry.schemas import (
     StatsResponse,
     SuitabilityRequest,
     SuitabilityResponse,
+    TriageCropCatalogResponse,
+    TriageCropId,
 )
-from leafsentry.service import LeafSentryService
+from leafsentry.service import CropModelBinding, LeafSentryService
 from leafsentry.suitability import evaluate_suitability, list_crop_profiles
 
 _LOGGER = logging.getLogger("leafsentry.api")
@@ -84,11 +86,16 @@ def create_app(
     predictor: Predictor | None = None,
     registry: CollectorRegistry | None = None,
     env_lookup: EnvironmentLookup | None = None,
+    extra_crops: Mapping[TriageCropId, CropModelBinding] | None = None,
 ) -> FastAPI:
     runtime_settings = settings or Settings.from_env()
     runtime_predictor = predictor or _default_predictor(runtime_settings)
     runtime_env_lookup: EnvironmentLookup = env_lookup or OpenMeteoClient()
-    service = LeafSentryService(settings=runtime_settings, predictor=runtime_predictor)
+    service = LeafSentryService(
+        settings=runtime_settings,
+        predictor=runtime_predictor,
+        extra_crops=extra_crops,
+    )
     metrics = Metrics(registry or CollectorRegistry())
     inference_limiter = CapacityLimiter(1)
     started_monotonic = time.monotonic()
@@ -209,12 +216,26 @@ def create_app(
     async def api_documentation() -> FileResponse:
         return FileResponse(_STATIC_DIRECTORY / "api-docs.html", media_type="text/html")
 
+    @app.get(
+        "/v1/predictions/crops",
+        response_model=TriageCropCatalogResponse,
+        tags=["inference"],
+    )
+    async def prediction_crops() -> TriageCropCatalogResponse:
+        return TriageCropCatalogResponse(crops=service.list_triage_crops())
+
     @app.post(
         "/v1/predictions",
         response_model=PredictionResponse,
         tags=["inference"],
     )
-    async def predict(request: Request, file: Annotated[UploadFile, File()]) -> PredictionResponse:
+    async def predict(
+        request: Request,
+        file: Annotated[UploadFile, File()],
+        crop: Annotated[
+            str, Query(description="Target visual triage crop (bean or paddy).")
+        ] = "bean",
+    ) -> PredictionResponse:
         started = time.perf_counter()
         request_id = _request_id(request)
         try:
@@ -232,6 +253,7 @@ def create_app(
                     payload,
                     media_type=file.content_type or "application/octet-stream",
                     request_id=request_id,
+                    crop=crop,
                 )
         except Exception:
             metrics.observe(outcome="error", duration_seconds=time.perf_counter() - started)
