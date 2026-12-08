@@ -48,9 +48,13 @@ class PolicySnapshot(StrictModel):
     temperature: float = Field(default=1.0, gt=0.0)
 
 
+TriageCropId = Literal["bean", "paddy"]
+
+
 class PredictionResponse(StrictModel):
     schema_version: Literal["1.0"] = "1.0"
     request_id: str
+    crop: TriageCropId = "bean"
     decision: Decision
     prediction: str | None
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
@@ -173,3 +177,18 @@ class CropCatalogResponse(StrictModel):
     schema_version: Literal["1.0"] = "1.0"
     region: Literal["Indonesia"] = "Indonesia"
     crops: list[CropProfileSummary]
+
+
+class TriageCropStatus(StrictModel):
+    crop: TriageCropId
+    local_name: str
+    english_name: str
+    status: Literal["ready", "not_ready", "unconfigured"]
+    model: ModelIdentity | None = None
+    labels: list[str]
+    scope_note: str
+
+
+class TriageCropCatalogResponse(StrictModel):
+    schema_version: Literal["1.0"] = "1.0"
+    crops: list[TriageCropStatus]
