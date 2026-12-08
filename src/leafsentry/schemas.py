@@ -104,10 +104,20 @@ class StatsResponse(StrictModel):
 class SuitabilityRequest(StrictModel):
     latitude: float = Field(ge=-90.0, le=90.0)
     longitude: float = Field(ge=-180.0, le=180.0)
-    elevation_m: int = Field(ge=0, le=5_000)
-    season: Literal["wet", "dry", "transition"]
+    elevation_m: int | None = Field(default=None, ge=0, le=5_000)
+    season: Literal["wet", "dry", "transition"] | None = None
+    auto_lookup: bool = False
     soil_drainage: Literal["poor", "moderate", "well_drained"] = "moderate"
     water_access: Literal["rainfed", "irrigated"] = "rainfed"
+
+
+class EnvironmentResolution(StrictModel):
+    elevation_m: int | None = Field(default=None, ge=0, le=5_000)
+    elevation_source: Literal["manual", "open_meteo", "open_meteo_cache"] | None = None
+    season: Literal["wet", "dry", "transition"] | None = None
+    season_source: Literal["manual", "open_meteo", "open_meteo_cache"] | None = None
+    recent_14d_rainfall_mm: float | None = Field(default=None, ge=0.0)
+    lookup_fallback_used: bool = False
 
 
 class CropSuitabilityItem(StrictModel):
@@ -126,6 +136,7 @@ class SuitabilityResponse(StrictModel):
     request_id: str
     decision: Decision
     agro_zone: Literal["lowland", "midland", "highland"] | None
+    environment: EnvironmentResolution | None = None
     recommendations: list[CropSuitabilityItem]
     abstention_reasons: list[str] = Field(default_factory=list)
     disclaimer: str = (
