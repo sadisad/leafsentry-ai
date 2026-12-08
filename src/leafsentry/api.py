@@ -19,6 +19,11 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 from starlette.concurrency import run_in_threadpool
 
+from leafsentry.backends.onnx_classifier import (
+    OnnxArtifactManifest,
+    OnnxImageClassifier,
+    SessionFactory,
+)
 from leafsentry.config import Settings
 from leafsentry.env_lookup import EnvironmentLookup, OpenMeteoClient
 from leafsentry.errors import LeafSentryError, ModelUnavailableError
@@ -29,6 +34,7 @@ from leafsentry.schemas import (
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
+    ModelIdentity,
     PredictionResponse,
     StatsResponse,
     SuitabilityRequest,
@@ -80,6 +86,29 @@ def _default_predictor(settings: Settings) -> Predictor:
     return HuggingFacePredictor(model_id=settings.model_id, revision=settings.model_revision)
 
 
+def _load_configured_extra_crops(
+    settings: Settings,
+    *,
+    onnx_session_factory: SessionFactory | None = None,
+) -> dict[TriageCropId, CropModelBinding]:
+    bindings: dict[TriageCropId, CropModelBinding] = {}
+    if settings.paddy_manifest_path:
+        manifest_path = Path(settings.paddy_manifest_path)
+        manifest = OnnxArtifactManifest.from_file(manifest_path)
+        classifier = OnnxImageClassifier(
+            manifest=manifest,
+            artifact_dir=manifest_path.parent,
+            session_factory=onnx_session_factory,
+        )
+        bindings["paddy"] = CropModelBinding(
+            predictor=classifier,
+            model_identity=ModelIdentity(id=manifest.model_id, revision=manifest.revision),
+            labels=manifest.labels,
+            scope_note=manifest.scope_note,
+        )
+    return bindings
+
+
 def create_app(
     *,
     settings: Settings | None = None,
@@ -87,14 +116,23 @@ def create_app(
     registry: CollectorRegistry | None = None,
     env_lookup: EnvironmentLookup | None = None,
     extra_crops: Mapping[TriageCropId, CropModelBinding] | None = None,
+    onnx_session_factory: SessionFactory | None = None,
 ) -> FastAPI:
     runtime_settings = settings or Settings.from_env()
     runtime_predictor = predictor or _default_predictor(runtime_settings)
     runtime_env_lookup: EnvironmentLookup = env_lookup or OpenMeteoClient()
+    resolved_extra_crops = (
+        dict(extra_crops)
+        if extra_crops is not None
+        else _load_configured_extra_crops(
+            runtime_settings,
+            onnx_session_factory=onnx_session_factory,
+        )
+    )
     service = LeafSentryService(
         settings=runtime_settings,
         predictor=runtime_predictor,
-        extra_crops=extra_crops,
+        extra_crops=resolved_extra_crops,
     )
     metrics = Metrics(registry or CollectorRegistry())
     inference_limiter = CapacityLimiter(1)

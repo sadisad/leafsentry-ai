@@ -34,6 +34,7 @@ class Settings:
     min_contrast: float = 10.0
     min_sharpness: float = 8.0
     preload_model: bool = False
+    paddy_manifest_path: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("min_confidence", "min_margin"):
@@ -84,6 +85,13 @@ class Settings:
                 return False
             raise ValueError(f"LEAFSENTRY_{name} must be a boolean value")
 
+        def env_optional_str(name: str) -> str | None:
+            raw = os.getenv(f"LEAFSENTRY_{name}")
+            if raw is None:
+                return None
+            cleaned = raw.strip()
+            return cleaned or None
+
         defaults = cls()
         return cls(
             min_confidence=env_float("MIN_CONFIDENCE", defaults.min_confidence),
@@ -98,4 +106,5 @@ class Settings:
             min_contrast=env_float("MIN_CONTRAST", defaults.min_contrast),
             min_sharpness=env_float("MIN_SHARPNESS", defaults.min_sharpness),
             preload_model=env_bool("PRELOAD_MODEL", defaults.preload_model),
+            paddy_manifest_path=env_optional_str("PADDY_MANIFEST_PATH"),
         )
