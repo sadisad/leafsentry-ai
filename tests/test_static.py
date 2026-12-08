@@ -41,5 +41,10 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert "/v1/predictions/crops" in javascript
     assert "/v1/suitability" in javascript
     assert 'id="suitability-form"' in html
+    assert "data-sample=" in html
+    assert "Open Leaf Triage" in javascript
     assert static.joinpath("fonts").joinpath("ibm-plex-sans-400.woff2").is_file()
     assert static.joinpath("fonts").joinpath("ibm-plex-mono-400.woff2").is_file()
+    assert static.joinpath("samples").joinpath("accepted-angular-leaf-spot.jpg").is_file()
+    assert static.joinpath("samples").joinpath("abstained-ambiguous-leaf.jpg").is_file()
+    assert static.joinpath("samples").joinpath("abstained-underexposed.jpg").is_file()

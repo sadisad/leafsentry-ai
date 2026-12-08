@@ -220,8 +220,14 @@ async function loadCropRegistry() {
   }
 }
 
-function setFile(file) {
+function clearSampleActive() {
+  document.querySelectorAll(".sample-chip.active").forEach((el) => el.classList.remove("active"));
+}
+
+function setFile(file, activeSampleChip = null) {
   if (!file) return;
+  clearSampleActive();
+  if (activeSampleChip) activeSampleChip.classList.add("active");
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(file);
   previewImage.src = previewUrl;
@@ -239,6 +245,7 @@ function setFile(file) {
 }
 
 function resetConsole() {
+  clearSampleActive();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
   form.reset();
@@ -328,6 +335,7 @@ function renderResult(payload) {
   const metrics = payload.quality.metrics;
   appendMetric(qualityList, "Dimensions", `${metrics.width} × ${metrics.height}`);
   appendMetric(qualityList, "Format", metrics.format);
+  appendMetric(qualityList, "Quality gate", payload.quality.passed ? "Passed" : "Rejected");
   appendMetric(qualityList, "Brightness", metrics.mean_brightness.toFixed(1));
   appendMetric(qualityList, "Contrast", metrics.contrast.toFixed(1));
   appendMetric(qualityList, "Sharpness", metrics.sharpness.toFixed(1));
@@ -380,10 +388,12 @@ copyCurlButton.addEventListener("click", async () => {
   }
 });
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const file = fileInput.files[0];
+async function runInspection(file) {
   if (!file) return;
+  const sampleChips = document.querySelectorAll(".sample-chip");
+  sampleChips.forEach((chip) => {
+    chip.disabled = true;
+  });
   inspectButton.disabled = true;
   inspectButton.setAttribute("aria-busy", "true");
   inspectButton.textContent = "Inspecting…";
@@ -407,10 +417,44 @@ form.addEventListener("submit", async (event) => {
     message.classList.remove("neutral");
     message.textContent = error instanceof Error ? error.message : "Inspection failed.";
   } finally {
+    sampleChips.forEach((chip) => {
+      chip.disabled = false;
+    });
     inspectButton.disabled = false;
     inspectButton.textContent = "Inspect image";
     inspectButton.removeAttribute("aria-busy");
   }
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  runInspection(fileInput.files[0]);
+});
+
+document.querySelectorAll(".sample-chip").forEach((chip) => {
+  chip.addEventListener("click", async () => {
+    const sampleUrl = chip.dataset.sample;
+    const filename = chip.dataset.filename || "sample.jpg";
+    if (!sampleUrl) return;
+    if (selectedCrop !== "bean") {
+      selectedCrop = "bean";
+      renderCropSelector();
+    }
+    try {
+      const response = await fetch(sampleUrl);
+      if (!response.ok) throw new Error("Failed to load sample image.");
+      const blob = await response.blob();
+      const sampleFile = new File([blob], filename, { type: blob.type || "image/jpeg" });
+      const transfer = new DataTransfer();
+      transfer.items.add(sampleFile);
+      fileInput.files = transfer.files;
+      setFile(sampleFile, chip);
+      await runInspection(sampleFile);
+    } catch (error) {
+      message.classList.remove("neutral");
+      message.textContent = error instanceof Error ? error.message : "Failed to load sample image.";
+    }
+  });
 });
 
 function renderSuitability(payload) {
@@ -516,6 +560,29 @@ function renderSuitability(payload) {
           risks.appendChild(pill);
         });
         card.appendChild(risks);
+      }
+
+      if (item.leafsentry_triage_supported) {
+        const footer = document.createElement("div");
+        footer.className = "rec-footer";
+
+        const tag = document.createElement("span");
+        tag.className = "rec-triage-tag";
+        tag.textContent = "Visual leaf triage available";
+
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "rec-action";
+        action.textContent = "Open Leaf Triage";
+        action.addEventListener("click", () => {
+          selectedCrop = "bean";
+          renderCropSelector();
+          activateMode("triage");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        footer.append(tag, action);
+        card.appendChild(footer);
       }
 
       recList.appendChild(card);

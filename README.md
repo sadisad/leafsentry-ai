@@ -5,15 +5,15 @@
 
 [Live demo](https://leafsentry.syd.my.id) · [API reference](https://leafsentry.syd.my.id/docs) · [Evaluation evidence](docs/evaluation/README.md)
 
-A bean-leaf image-triage service that can abstain. Upload an image, inspect its quality, and receive a versioned decision with confidence, class separation, entropy, and an auditable policy trace.
+A selective-abstention leaf disease triage and Indonesian agro-climatic crop suitability service. Upload a leaf photo (or run a 1-click sample) to inspect image quality and calibrated uncertainty, or screen smallholder crop compatibility from coordinates with live Open-Meteo elevation and 14-day rainfall lookup.
 
 **Educational decision-support demo; this is not a field-validated diagnosis.**
 
 The public demo runs the pinned CPU model behind HTTPS, a 6 MiB request limit, bounded prediction rate/concurrency, and a loopback-only origin. `/metrics` is not public. It is a portfolio demonstration, not an availability or agricultural-safety commitment.
 
-![LeafSentry operator console](docs/assets/console-desktop.png)
+![LeafSentry operational workbench](docs/assets/console-desktop.png)
 
-The screenshot above uses a deterministic test predictor. It demonstrates the interface, not model performance. The production backend uses a pinned Vision Transformer; its measured outputs are recorded separately in [evaluation evidence](docs/evaluation/README.md).
+The screenshot above shows the live operational workbench (Leaf Triage and Crop Suitability modes). Production visual triage runs the pinned Vision Transformer; its measured outputs are recorded separately in [evaluation evidence](docs/evaluation/README.md).
 
 ## Measured evidence
 
@@ -25,6 +25,8 @@ This is the system around a pretrained model, not a claim of a new model or trai
 
 - An untrusted-image boundary: byte, format, pixel and dimension limits, EXIF orientation, complete decoding, and quality heuristics before inference.
 - Explicit uncertainty: temperature-scaled softmax, top-two margin, normalized entropy, and an accepted/abstained policy. The default temperature is 1.0; no fitted calibration is claimed.
+- Location-based Indonesian crop suitability (`POST /v1/suitability`): deterministic lowland/midland/highland agro-climate rules with live Open-Meteo elevation and 14-day rainfall lookup and out-of-coverage abstention.
+- Multi-crop fail-closed registry (`GET /v1/predictions/crops`) and manifest-verified ONNX Runtime backend (per [ADR-0001](docs/adr/0001-second-crop-visual-triage.md)), returning HTTP 503 for planned crops (`paddy`) instead of running the bean model on the wrong plant.
 - A FastAPI contract with safe errors, request correlation, independent liveness/readiness, and Prometheus metrics with bounded labels.
 - CPU inference behind a predictor protocol. Normal tests inject deterministic predictors; real weights are exercised separately.
 - Reproducible evaluation, a non-root container, locked dependencies, SHA-pinned Actions, security checks, and installable Python distributions.
@@ -111,6 +113,6 @@ Normal CI checks Python 3.11/3.12, formatting, lint, strict typing, coverage (mi
 
 Read [evaluation results](docs/evaluation/README.md), [model/system card](MODEL_CARD.md), [security boundary](SECURITY.md), and [operations runbook](docs/OPERATIONS.md). The [case study](docs/CASE_STUDY.md) explains the engineering decisions and what remains unvalidated.
 
-The weights are from [nateraw/vit-base-beans](https://huggingface.co/nateraw/vit-base-beans), not trained by this project. Dataset: [AI-Lab-Makerere/beans](https://huggingface.co/datasets/AI-Lab-Makerere/beans). Code is Apache-2.0; upstream model metadata declares Apache-2.0 and dataset metadata declares MIT. No dataset or weights are redistributed here.
+The weights are from [nateraw/vit-base-beans](https://huggingface.co/nateraw/vit-base-beans), not trained by this project. Dataset: [AI-Lab-Makerere/beans](https://huggingface.co/datasets/AI-Lab-Makerere/beans). Code is Apache-2.0; upstream model metadata declares Apache-2.0 and dataset metadata declares MIT. Three small MIT-attributed test samples (two held-out bean leaves and one underexposed derivative) are bundled under `src/leafsentry/static/samples/` for 1-click demo verification; full datasets and model weights are not redistributed.
 
 Built by [Irsyad Dzulfikar](https://github.com/sadisad). [Contributing](CONTRIBUTING.md).
