@@ -364,6 +364,9 @@ a {
 }
 
 .policy-strip div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   padding: 0.45rem 0.85rem;
   border-right: 1px solid var(--border);
 }
@@ -511,8 +514,10 @@ h3 {
 }
 
 .crop-option {
-  display: grid;
-  gap: 0.2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.25rem;
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1585,6 +1590,10 @@ noscript {
 
   .pane {
     padding: 1rem;
+  }
+
+  .preview-shell img {
+    max-height: 165px;
   }
 
   .preset-row,
