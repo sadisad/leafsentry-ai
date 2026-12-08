@@ -17,21 +17,28 @@ The screenshot above shows the live operational workbench (Leaf Triage and Crop 
 
 ## Measured evidence
 
-The pinned pretrained model reproduced **96.875% top-1 accuracy on 128 upstream test images**. At the default score policy, coverage was **99.219%**, accepted-set accuracy **97.638%**, and accepted-set risk **2.362%**. This is model-level evidence, not field performance or end-to-end image-quality coverage. [Full report and failure analysis](docs/evaluation/README.md).
+- **Common bean (`crop=bean`, pinned ViT `nateraw/vit-base-beans@41f85ace`)**: reproduced **96.875% top-1 accuracy on 128 upstream test images**. At the default score policy (`confidence >= 0.75`, `margin >= 0.20`), coverage was **99.219%**, accepted-set accuracy **97.638%**, and accepted-set risk **2.362%**. [Full bean report and failure analysis](docs/evaluation/README.md).
+- **Rice / Padi sawah (`crop=paddy`, calibrated MobileNetV3-Large ONNX `leafsentry/paddy-mobilenet_v3_large@a3388fdd`)**: trained on the 6-class [Paddy Doctor](https://huggingface.co/datasets/anthony2261/paddy-disease-classification) subset (CC BY 4.0) with baked temperature scaling (`T=0.6395`) and a train-fitted Ledoit-Wolf Mahalanobis OOD gate (zero test/OOD leakage). On **999 held-out Paddy test images**: **96.90% top-1 accuracy**, **98.11% accepted-set accuracy** at **95.10% coverage** (**1.62% ECE**, all 6 classes >= 95% accepted accuracy). On **128 held-out Makerere bean leaves (cross-crop OOD)**: **96.88% rejection rate** (124/128 abstained). ONNX Runtime CPU parity `1.96e-5`, warm CPU P95 latency **33.6 ms** (median **15.1 ms**). [Full ADR-0001 gate report](docs/evaluation/paddy-v1-gate-report.json).
+
+Both are model-level screening evidence, not Indonesian field-validated diagnoses.
 
 ## What this project demonstrates
 
-This is the system around a pretrained model, not a claim of a new model or training method. The engineering work covers:
+The engineering work covers the production safety, calibration, and serving system around revision-pinned CPU vision models:
 
 - An untrusted-image boundary: byte, format, pixel and dimension limits, EXIF orientation, complete decoding, and quality heuristics before inference.
-- Explicit uncertainty: temperature-scaled softmax, top-two margin, normalized entropy, and an accepted/abstained policy. The default temperature is 1.0; no fitted calibration is claimed.
-- Location-based Indonesian crop suitability (`POST /v1/suitability`): deterministic lowland/midland/highland agro-climate rules with live Open-Meteo elevation and 14-day rainfall lookup and out-of-coverage abstention.
-- Multi-crop fail-closed registry (`GET /v1/predictions/crops`) and manifest-verified ONNX Runtime backend (per [ADR-0001](docs/adr/0001-second-crop-visual-triage.md)), returning HTTP 503 for planned crops (`paddy`) instead of running the bean model on the wrong plant.
+- Explicit uncertainty: temperature-scaled softmax, top-two margin, normalized entropy, and an accepted/abstained policy (`min_confidence=0.75`, `min_margin=0.20`).
+- Multi-crop fail-closed registry (`GET /v1/predictions/crops`) serving both a HuggingFace ViT (`bean`) and a SHA-256 manifest-verified ONNX Runtime classifier with in-graph Mahalanobis OOD attenuation (`paddy`, per [ADR-0001](docs/adr/0001-second-crop-visual-triage.md)); unconfigured crops return HTTP 503 rather than misrouting to the wrong plant model.
+- Location-based Indonesian crop suitability (`POST /v1/suitability`): deterministic lowland/midland/highland agro-climate rules with live Open-Meteo elevation and 14-day rainfall lookup, out-of-coverage abstention, and dynamic deep-links into active triage crops (`buncis` and `padi_sawah`).
 - A FastAPI contract with safe errors, request correlation, independent liveness/readiness, and Prometheus metrics with bounded labels.
 - CPU inference behind a predictor protocol. Normal tests inject deterministic predictors; real weights are exercised separately.
 - Reproducible evaluation, a non-root container, locked dependencies, SHA-pinned Actions, security checks, and installable Python distributions.
 
-Supported classes are `angular_leaf_spot`, `bean_rust`, and `healthy`. The system does **not** detect whether a photo is actually a bean leaf, reject every out-of-distribution image, diagnose other crops, or recommend treatment.
+Active classes:
+- `bean`: `angular_leaf_spot`, `bean_rust`, `healthy`.
+- `paddy`: `bacterial_leaf_blight`, `blast`, `brown_spot`, `downy_mildew`, `normal`, `tungro`.
+
+The system does **not** guarantee detection of every out-of-distribution image in unconstrained field conditions, diagnose unlisted crops, or recommend agricultural treatment.
 
 ## Run locally
 
@@ -113,6 +120,6 @@ Normal CI checks Python 3.11/3.12, formatting, lint, strict typing, coverage (mi
 
 Read [evaluation results](docs/evaluation/README.md), [model/system card](MODEL_CARD.md), [security boundary](SECURITY.md), and [operations runbook](docs/OPERATIONS.md). The [case study](docs/CASE_STUDY.md) explains the engineering decisions and what remains unvalidated.
 
-The weights are from [nateraw/vit-base-beans](https://huggingface.co/nateraw/vit-base-beans), not trained by this project. Dataset: [AI-Lab-Makerere/beans](https://huggingface.co/datasets/AI-Lab-Makerere/beans). Code is Apache-2.0; upstream model metadata declares Apache-2.0 and dataset metadata declares MIT. Three small MIT-attributed test samples (two held-out bean leaves and one underexposed derivative) are bundled under `src/leafsentry/static/samples/` for 1-click demo verification; full datasets and model weights are not redistributed.
+The bean weights are from [nateraw/vit-base-beans](https://huggingface.co/nateraw/vit-base-beans) (Apache-2.0) and the bean dataset is [AI-Lab-Makerere/beans](https://huggingface.co/datasets/AI-Lab-Makerere/beans) (MIT). The paddy ONNX classifier is trained on the 6-class subset of [Paddy Doctor](https://huggingface.co/datasets/anthony2261/paddy-disease-classification) (CC BY 4.0) via `scripts/train_export_paddy_onnx.py`. Five small attributed test samples (three MIT bean samples and two CC BY 4.0 paddy samples; see `src/leafsentry/static/samples/ATTRIBUTION.md`) are bundled under `src/leafsentry/static/samples/` for 1-click demo verification; full datasets and model weights are not redistributed in git.
 
 Built by [Irsyad Dzulfikar](https://github.com/sadisad). [Contributing](CONTRIBUTING.md).

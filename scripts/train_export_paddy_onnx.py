@@ -287,12 +287,6 @@ def main(argv: list[str] | None = None) -> int:
         shuffle=False,
         num_workers=2,
     )
-    test_loader = DataLoader(
-        _RecordDataset(test_recs, train=False),
-        batch_size=args.batch_size,
-        shuffle=False,
-        num_workers=2,
-    )
 
     model = _build_backbone(args.backbone, len(PADDY_V1_LABELS)).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -326,22 +320,109 @@ def main(argv: list[str] | None = None) -> int:
     if best_state is not None:
         model.load_state_dict(best_state)
 
-    val_logits, val_targets = _collect_logits(model, val_loader, device)
-    test_logits, test_targets = _collect_logits(model, test_loader, device)
-    ood_logits = _collect_ood_logits(model, args.ood_dir, device)
+    model.eval()
 
-    temperature = fit_temperature(val_logits, val_targets)
+    # Collect raw logits & pooled penultimate embeddings strictly on train + val (no test/OOD peek)
+    def _collect_logits_and_embeddings(
+        loader: Any,
+    ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+        logits_parts: list[np.ndarray[Any, Any]] = []
+        emb_parts: list[np.ndarray[Any, Any]] = []
+        target_parts: list[np.ndarray[Any, Any]] = []
+        with torch.no_grad():
+            for images, targets in loader:
+                x_dev = images.to(device)
+                z = torch.flatten(model.avgpool(model.features(x_dev)), 1)
+                lg = model.classifier(z)
+                logits_parts.append(lg.cpu().numpy().astype(np.float64))
+                emb_parts.append(z.cpu().numpy().astype(np.float64))
+                target_parts.append(targets.numpy().astype(np.int64))
+        return (
+            np.concatenate(logits_parts, axis=0),
+            np.concatenate(emb_parts, axis=0),
+            np.concatenate(target_parts, axis=0),
+        )
 
-    class _CalibratedWrapper(nn.Module):
-        def __init__(self, inner: nn.Module, temp: float) -> None:
+    train_eval_loader = DataLoader(
+        _RecordDataset(train_recs, train=False),
+        batch_size=args.batch_size,
+        shuffle=False,
+        num_workers=2,
+    )
+    _, train_emb, train_targets = _collect_logits_and_embeddings(train_eval_loader)
+    val_logits_raw, val_emb, val_targets = _collect_logits_and_embeddings(val_loader)
+    test_targets = np.array([r.label_idx for r in test_recs], dtype=np.int64)
+
+    # Fit shrunk Ledoit-Wolf-style class-conditional Mahalanobis parameters strictly on train split
+    n_classes = len(PADDY_V1_LABELS)
+    d_dim = train_emb.shape[1]
+    class_means = np.zeros((n_classes, d_dim), dtype=np.float64)
+    centered = np.zeros_like(train_emb)
+    for c in range(n_classes):
+        mask = train_targets == c
+        class_means[c] = train_emb[mask].mean(axis=0)
+        centered[mask] = train_emb[mask] - class_means[c]
+
+    cov = (centered.T @ centered) / max(1, len(train_emb) - n_classes)
+    shrinkage = 0.15
+    avg_var = float(np.trace(cov) / d_dim)
+    cov_reg = (1.0 - shrinkage) * cov + shrinkage * avg_var * np.eye(d_dim, dtype=np.float64)
+    prec = np.linalg.inv(cov_reg)
+    eigvals, eigvecs = np.linalg.eigh(prec)
+    eigvals = np.clip(eigvals, 1e-8, None)
+    chol_prec = (eigvecs * np.sqrt(eigvals)) @ eigvecs.T
+
+    val_dists_per_class = [
+        np.sqrt(np.clip(np.sum(((val_emb - class_means[c]) @ chol_prec) ** 2, axis=1), 1e-6, None))
+        for c in range(n_classes)
+    ]
+    val_min_dists = np.min(np.stack(val_dists_per_class, axis=1), axis=1)
+    q50, q98, q99 = np.percentile(val_min_dists, [50, 98, 99])
+    dist_threshold = float(q98)
+    dist_scale = float(max(0.5, 0.12 * (q99 - q50)))
+
+    temperature = fit_temperature(val_logits_raw, val_targets)
+
+    class _CalibratedOodWrapper(nn.Module):
+        def __init__(
+            self,
+            inner: nn.Module,
+            temp: float,
+            means: np.ndarray[Any, Any],
+            chol: np.ndarray[Any, Any],
+            threshold: float,
+            scale: float,
+        ) -> None:
             super().__init__()
-            self.inner = inner
+            self.features = inner.features
+            self.avgpool = inner.avgpool
+            self.classifier = inner.classifier
             self.register_buffer("inv_temp", torch.tensor(1.0 / temp, dtype=torch.float32))
+            self.register_buffer("class_means", torch.tensor(means, dtype=torch.float32))
+            self.register_buffer("chol_prec", torch.tensor(chol, dtype=torch.float32))
+            self.register_buffer("dist_threshold", torch.tensor(threshold, dtype=torch.float32))
+            self.register_buffer("dist_scale", torch.tensor(scale, dtype=torch.float32))
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:
-            return self.inner(x) * self.inv_temp
+            z = torch.flatten(self.avgpool(self.features(x)), 1)
+            raw_logits = self.classifier(z)
+            diff = z.unsqueeze(1) - self.class_means.unsqueeze(0)
+            proj = torch.matmul(diff, self.chol_prec)
+            sq_dist = torch.sum(proj * proj, dim=-1)
+            min_dist = torch.sqrt(
+                torch.clamp(torch.min(sq_dist, dim=-1, keepdim=True).values, min=1e-6)
+            )
+            alpha = torch.sigmoid((self.dist_threshold - min_dist) / self.dist_scale)
+            return (raw_logits * self.inv_temp) * alpha
 
-    cpu_calibrated = _CalibratedWrapper(model.to("cpu").eval(), temperature).eval()
+    cpu_calibrated = _CalibratedOodWrapper(
+        model.to("cpu").eval(),
+        temperature,
+        class_means,
+        chol_prec,
+        dist_threshold,
+        dist_scale,
+    ).eval()
     onnx_filename = "paddy_v1.onnx"
     onnx_path = args.output_dir / onnx_filename
     dummy = torch.zeros((1, 3, INPUT_SIZE, INPUT_SIZE), dtype=torch.float32)
@@ -353,10 +434,34 @@ def main(argv: list[str] | None = None) -> int:
         output_names=["logits"],
         opset_version=17,
         do_constant_folding=True,
+        dynamo=False,
     )
 
     session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
     input_name = session.get_inputs()[0].name
+
+    # Score full validation, test, and OOD splits directly through ONNX Runtime
+    def _score_onnx_paths(paths: list[Path]) -> np.ndarray[Any, Any]:
+        rows: list[np.ndarray[Any, Any]] = []
+        for path in paths:
+            with Image.open(path) as img:
+                arr = preprocess_rgb_nchw(
+                    img, input_size=INPUT_SIZE, mean=IMAGENET_MEAN, std=IMAGENET_STD
+                )
+            rows.append(np.asarray(session.run(None, {input_name: arr})[0], dtype=np.float64))
+        return np.concatenate(rows, axis=0)
+
+    val_logits = _score_onnx_paths([r.path for r in val_recs])
+    test_logits = _score_onnx_paths([r.path for r in test_recs])
+    ood_logits: np.ndarray[Any, Any] | None = None
+    if args.ood_dir is not None and args.ood_dir.is_dir():
+        ood_paths = sorted(
+            p
+            for p in args.ood_dir.rglob("*")
+            if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+        )
+        if ood_paths:
+            ood_logits = _score_onnx_paths(ood_paths)
 
     parity_samples = test_recs[: min(32, len(test_recs))]
     max_diff = 0.0
@@ -391,16 +496,20 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(gate_report.to_dict(), indent=2) + "\n", encoding="utf-8"
     )
 
+    onnx_sha256 = compute_file_sha256(onnx_path)
     manifest_payload = {
         "model_id": f"leafsentry/paddy-{args.backbone}",
-        "revision": f"{args.revision}-{split_digest}",
+        "revision": onnx_sha256[:40],
         "labels": list(PADDY_V1_LABELS),
         "onnx_filename": onnx_filename,
-        "sha256": compute_file_sha256(onnx_path),
+        "sha256": onnx_sha256,
         "input_size": INPUT_SIZE,
         "mean": list(IMAGENET_MEAN),
         "std": list(IMAGENET_STD),
-        "scope_note": PADDY_SCOPE_NOTE,
+        "scope_note": (
+            f"{PADDY_SCOPE_NOTE} Split digest: {split_digest}; "
+            "includes train-fitted Mahalanobis OOD attenuation."
+        ),
     }
     manifest_path = args.output_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest_payload, indent=2) + "\n", encoding="utf-8")
