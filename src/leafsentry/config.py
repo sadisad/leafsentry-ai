@@ -33,6 +33,7 @@ class Settings:
     max_brightness: float = 235.0
     min_contrast: float = 10.0
     min_sharpness: float = 8.0
+    preload_model: bool = False
 
     def __post_init__(self) -> None:
         for name in ("min_confidence", "min_margin"):
@@ -72,6 +73,17 @@ class Settings:
         def env_int(name: str, default: int) -> int:
             return int(os.getenv(f"LEAFSENTRY_{name}", str(default)))
 
+        def env_bool(name: str, default: bool) -> bool:
+            raw = os.getenv(f"LEAFSENTRY_{name}")
+            if raw is None:
+                return default
+            normalized = raw.strip().lower()
+            if normalized in {"1", "true", "yes", "on"}:
+                return True
+            if normalized in {"0", "false", "no", "off"}:
+                return False
+            raise ValueError(f"LEAFSENTRY_{name} must be a boolean value")
+
         defaults = cls()
         return cls(
             min_confidence=env_float("MIN_CONFIDENCE", defaults.min_confidence),
@@ -85,4 +97,5 @@ class Settings:
             max_brightness=env_float("MAX_BRIGHTNESS", defaults.max_brightness),
             min_contrast=env_float("MIN_CONTRAST", defaults.min_contrast),
             min_sharpness=env_float("MIN_SHARPNESS", defaults.min_sharpness),
+            preload_model=env_bool("PRELOAD_MODEL", defaults.preload_model),
         )

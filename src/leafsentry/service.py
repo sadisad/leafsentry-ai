@@ -33,6 +33,11 @@ class LeafSentryService:
     def is_ready(self) -> bool:
         return self.predictor.is_ready
 
+    def warmup(self) -> None:
+        warmup_fn = getattr(self.predictor, "warmup", None)
+        if callable(warmup_fn):
+            warmup_fn()
+
     def predict(self, data: bytes, *, media_type: str, request_id: str) -> PredictionResponse:
         started = time.perf_counter()
         inspected = inspect_image(data, media_type=media_type, settings=self.settings)

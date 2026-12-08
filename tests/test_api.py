@@ -207,3 +207,58 @@ def test_inference_queue_backpressure_returns_503() -> None:
     statuses = asyncio.run(run_burst())
     assert 200 in statuses
     assert 503 in statuses
+
+
+def test_lifespan_preloads_model_when_enabled() -> None:
+    class LazyWarmupPredictor(FakePredictor):
+        def __init__(self) -> None:
+            super().__init__(ready=False)
+            self.warmups = 0
+
+        def warmup(self) -> None:
+            self.warmups += 1
+            self._ready = True
+
+    predictor = LazyWarmupPredictor()
+    app = build_app(predictor=predictor, settings=api_settings(preload_model=True))
+
+    async def run() -> httpx.Response:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://testserver"
+            ) as client:
+                return await client.get("/health/ready")
+
+    response = asyncio.run(run())
+    assert predictor.warmups == 1
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+
+
+def test_lifespan_preload_failure_keeps_liveness_up_and_readiness_503() -> None:
+    from leafsentry.errors import ModelUnavailableError
+
+    class BrokenWarmupPredictor(FakePredictor):
+        def __init__(self) -> None:
+            super().__init__(ready=False)
+
+        def warmup(self) -> None:
+            raise ModelUnavailableError("offline cache missing")
+
+    app = build_app(predictor=BrokenWarmupPredictor(), settings=api_settings(preload_model=True))
+
+    async def run() -> tuple[httpx.Response, httpx.Response]:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://testserver"
+            ) as client:
+                live = await client.get("/health/live")
+                ready = await client.get("/health/ready")
+                return live, ready
+
+    live, ready = asyncio.run(run())
+    assert live.status_code == 200
+    assert ready.status_code == 503
+    assert ready.json()["status"] == "not_ready"

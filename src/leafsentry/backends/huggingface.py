@@ -80,6 +80,10 @@ class HuggingFacePredictor:
     def is_ready(self) -> bool:
         return self._ready
 
+    def warmup(self) -> None:
+        """Load the pinned processor and weights ahead of the first request."""
+        self._load()
+
     def _load(self) -> None:
         if self._ready:
             return

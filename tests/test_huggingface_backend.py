@@ -112,3 +112,40 @@ def test_loaders_receive_pinned_revision_and_disable_remote_code() -> None:
     ]
     assert model.eval_calls == 1
     assert predictor.is_ready is True
+
+
+def test_warmup_loads_model_once_without_running_prediction() -> None:
+    processor = FakeProcessor()
+    model = FakeModel()
+    load_count = 0
+
+    def processor_loader(
+        model_id: str,
+        *,
+        revision: str,
+        trust_remote_code: bool,
+        use_fast: bool,
+    ) -> FakeProcessor:
+        return processor
+
+    def model_loader(model_id: str, *, revision: str, trust_remote_code: bool) -> FakeModel:
+        nonlocal load_count
+        load_count += 1
+        return model
+
+    predictor = HuggingFacePredictor(
+        model_id=MODEL_ID,
+        revision=MODEL_REVISION,
+        processor_loader=processor_loader,
+        model_loader=model_loader,
+        torch_module=FakeTorch(),
+    )
+    assert predictor.is_ready is False
+
+    predictor.warmup()
+    predictor.warmup()
+
+    assert predictor.is_ready is True
+    assert load_count == 1
+    assert processor.calls == []
+    assert model.inputs == []
