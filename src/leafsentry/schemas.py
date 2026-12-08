@@ -99,3 +99,66 @@ class StatsResponse(StrictModel):
     predictions_total: int = Field(ge=0)
     predictions_by_outcome: dict[str, int]
     uptime_seconds: int = Field(ge=0)
+
+
+class SuitabilityRequest(StrictModel):
+    latitude: float = Field(ge=-90.0, le=90.0)
+    longitude: float = Field(ge=-180.0, le=180.0)
+    elevation_m: int = Field(ge=0, le=5_000)
+    season: Literal["wet", "dry", "transition"]
+    soil_drainage: Literal["poor", "moderate", "well_drained"] = "moderate"
+    water_access: Literal["rainfed", "irrigated"] = "rainfed"
+
+
+class CropSuitabilityItem(StrictModel):
+    crop_id: str
+    local_name: str
+    english_name: str
+    suitability_tier: Literal["high", "moderate", "low"]
+    score: float = Field(ge=0.0, le=1.0)
+    leafsentry_triage_supported: bool
+    planting_notes: str
+    risk_factors: list[str] = Field(default_factory=list)
+
+
+class SuitabilityResponse(StrictModel):
+    schema_version: Literal["1.0"] = "1.0"
+    request_id: str
+    decision: Decision
+    agro_zone: Literal["lowland", "midland", "highland"] | None
+    recommendations: list[CropSuitabilityItem]
+    abstention_reasons: list[str] = Field(default_factory=list)
+    disclaimer: str = (
+        "Rule-based agro-climatic screening for Indonesian family farms; "
+        "not a substitute for local soil testing or agricultural extension advice."
+    )
+
+    @model_validator(mode="after")
+    def suitability_fields_are_consistent(self) -> SuitabilityResponse:
+        if self.decision is Decision.ACCEPTED:
+            if self.agro_zone is None or not self.recommendations:
+                raise ValueError("accepted suitability requires agro_zone and recommendations")
+            if self.abstention_reasons:
+                raise ValueError("accepted suitability cannot have abstention reasons")
+        elif self.recommendations or self.agro_zone is not None:
+            raise ValueError("abstained suitability cannot expose agro_zone or recommendations")
+        elif not self.abstention_reasons:
+            raise ValueError("abstained suitability requires at least one reason")
+        return self
+
+
+class CropProfileSummary(StrictModel):
+    crop_id: str
+    local_name: str
+    english_name: str
+    optimal_elevation_min_m: int = Field(ge=0)
+    optimal_elevation_max_m: int = Field(ge=0)
+    preferred_seasons: list[Literal["wet", "dry", "transition"]]
+    preferred_drainage: list[Literal["poor", "moderate", "well_drained"]]
+    leafsentry_triage_supported: bool
+
+
+class CropCatalogResponse(StrictModel):
+    schema_version: Literal["1.0"] = "1.0"
+    region: Literal["Indonesia"] = "Indonesia"
+    crops: list[CropProfileSummary]
