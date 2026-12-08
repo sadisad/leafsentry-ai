@@ -1027,18 +1027,25 @@ h3 {
 
 .score-row {
   display: grid;
-  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 54px;
+  grid-template-columns: minmax(0, 255px) minmax(0, 1fr) 54px;
   gap: 0.65rem;
   align-items: center;
   font-size: 0.82rem;
 }
 
 .score-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   text-transform: capitalize;
   font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .score-row {
+    grid-template-columns: minmax(0, 155px) minmax(0, 1fr) 48px;
+    gap: 0.5rem;
+  }
 }
 
 .score-track {

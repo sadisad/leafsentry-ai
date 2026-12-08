@@ -2,28 +2,39 @@
 
 ## Problem and scope
 
-A classifier can always emit a label, even when an uploaded image is corrupted, blurred, unsupported, or ambiguous. LeafSentry focuses on the decision boundary around a model: what to accept, when to abstain, how to explain the output, and what evidence supports the system.
+A classifier can always emit a label, even when an uploaded image is corrupted, blurred, dark, ambiguous, or shows the wrong plant species entirely. LeafSentry focuses on the decision and operational boundary around vision models: what to accept, when to abstain, how to verify artifacts fail-closed, and how to separate benchmark evidence from field claims.
 
-The scope is deliberately three bean-leaf classes. A broader farm advisor would require region-specific data, crop recognition, expert validation, and treatment safety that this project does not have.
+Production scope covers two visual leaf-triage crops (`bean` with 3 classes and `paddy` / rice with 6 classes under [ADR-0001](adr/0001-second-crop-visual-triage.md)), paired with deterministic Indonesian smallholder crop-suitability screening (`POST /v1/suitability` with TTL-cached Open-Meteo elevation and 14-day rainfall lookup) and a bilingual English / Bahasa Indonesia field workbench with direct mobile rear-camera capture.
 
 ## Implemented decisions
 
-A stateless modular monolith separates image safety, model access, selection policy, and HTTP delivery. The predictor protocol permits deterministic CI without weights; the pinned real adapter is exercised separately. Image-quality failure skips inference, while confidence and top-two margin provide distinct abstention reasons after inference.
+1. **Stateless modular monolith with fail-closed crop registry.**
+   Image safety, predictor backends, calibration/OOD gating, suitability scoring, and HTTP delivery are decoupled behind protocols. Deterministic tests run without weights, while production mounts verified artifacts. Any crop without a configured, checksum-verified backend returns `HTTP 503 (crop_model_unavailable)` rather than silently running another crop's classifier.
 
-Raw logits preserve an explicit temperature layer. Temperature 1.0 does not improve calibration by itself. ECE, NLL, Brier score, and accepted-set risk make the limits measurable rather than hiding them behind a confidence threshold.
+2. **Image-quality gating before inference.**
+   Magic-byte/MIME validation, pixel/dimension bounds, EXIF orientation normalization, and brightness/contrast/sharpness heuristics reject unusable photos before touching model compute, returning explicit abstention reasons (`poor_image_quality`).
 
-A CPU-specific lock avoids CUDA dependencies. A runtime audit found issues in an older Transformers pin; the dependency was updated and real inference re-exercised. A second check found that pip-audit silently skipped `+cpu` wheel versions. The audit wrapper now queries the corresponding upstream torch/torchvision release versions and fails on skips or incomplete evidence. The paired runtime was upgraded and the model benchmark reproduced. The API moves synchronous inference to a serialized worker thread, preserving liveness while preventing concurrent lazy loading. A restrictive CSP revealed a broken CDN-backed docs page; a local script-free reference removes that dependency.
+3. **Dual-backend serving: pinned HuggingFace ViT (`bean`) + SHA-256 ONNX Runtime with in-graph Mahalanobis OOD (`paddy`).**
+   - `crop=bean` serves the pinned upstream ViT (`nateraw/vit-base-beans@41f85ace`) with serialized worker-thread execution and opt-in startup preloading (`LEAFSENTRY_PRELOAD_MODEL=1`) so `/health/ready` never lies by omission after container restarts.
+   - `crop=paddy` solves the cross-crop OOD failure mode directly inside the exported `mobilenet_v3_large` ONNX graph (`paddy_v1.onnx`, verified in constant time against its manifest SHA-256). During export (`scripts/train_export_paddy_onnx.py`), class centroids and Ledoit-Wolf shrinkage precision are fitted strictly on training penultimate features, while temperature scaling (`T = 0.639452`) and the Mahalanobis attenuation threshold (`36.4299`) are calibrated strictly on validation data. Wrong-plant images collapse smoothly toward uniform logits (`~16.7%` across 6 classes, `0.0%` margin) and abstain automatically under the shared score policy at `15.14 ms` median / `33.61 ms` P95 CPU latency.
+
+4. **Hardened runtime and zero-CDN CSP.**
+   CPU-only dependency lock, fail-closed `pip-audit` wrapper that checks upstream release numbers for `+cpu` wheels, non-root read-only container runtime, self-hosted IBM Plex typography and MIT/CC-BY test samples under strict `default-src 'self'` CSP, and zero `innerHTML` DOM construction in `app.js`.
 
 ## Evidence and interpretation
 
-The three-sample smoke proves model loading, preprocessing, label mapping, and score policy wiring. The 128-image held-out report assesses the model and score policy on the upstream dataset; it bypasses the quality guard. The [evidence page](evaluation/README.md) records the results and limitations.
-
-The default policy is not validation-selected. The held-out threshold sweep is explanatory: increased confidence can reduce coverage sharply, and selective risk need not decrease monotonically on a small sample. A production policy would require validation-selected thresholds, explicit failure costs, and an untouched external/field test.
+- **Common bean (`docs/evaluation/test-split-report.json`):** 128 held-out Makerere bean images (`96.875%` top-1, `97.638%` accepted accuracy at `99.219%` coverage, `2.362%` selective risk). Uncalibrated `T = 1.0`, no trained OOD detector, and bypasses the HTTP image-quality guard.
+- **Rice / Padi sawah (`docs/evaluation/paddy-v1-gate-report.json`):** 999 held-out Paddy Doctor test images (`96.90%` top-1, `98.11%` accepted accuracy at `95.10%` coverage, `0.016` ECE), `96.88%` (`124/128`) cross-crop bean OOD rejection, `1.96e-5` max abs PyTorch-vs-ONNX logit diff, and `33.61 ms` CPU P95 latency — clearing all four ADR-0001 release gates.
+- Full tables and per-class breakdowns live in [Reproduced evaluation evidence](evaluation/README.md).
 
 ## What remains unvalidated
 
-OOD detection, crop identification, fitted calibration, expert-backed diagnosis, field/device/geography shifts, fairness, and throughput/SLO targets remain open. There is no treatment advice or claim that the system is safe for agricultural decisions.
+- **Indonesian field generalization:** Paddy Doctor imagery was collected in Tamil Nadu, India. Real Indonesian paddy varieties, phone optics, harsh sunlight, and local non-paddy distractors (chili, maize, weeds) have not yet been field-validated. [`docs/evaluation/INDONESIA_FIELD_PROTOCOL.md`](evaluation/INDONESIA_FIELD_PROTOCOL.md) and `scripts/evaluate_field_set.py` provide the end-to-end HTTP field-audit harness to measure real field sets before making any field-accuracy claim.
+- **Bean OOD detector & production auth:** The upstream bean ViT still relies on score policy alone (no Mahalanobis OOD gate), and the public demo intentionally omits authentication/rate limiting (documented in `SECURITY.md` as prerequisites for multi-tenant deployment).
 
 ## Interview walkthrough
 
-Start with an accepted prediction, show a dark image abstaining before inference, then malformed input returning a safe error. Compare liveness to readiness before weights load. Open the confusion matrix and coverage-risk sweep, explain which three tasks the smoke verifies, and describe why high confidence is not OOD protection. Finish with the locked runtime, tests, and clean wheel/container execution.
+1. Start in the live workbench (`https://leafsentry.syd.my.id`) with **Rice (paddy)** active: run the 1-click **Rice blast leaf** sample (`Accepted`, ~15–35 ms ONNX CPU), then run the **Cross-crop OOD test** (`Abstained`, uniform ~16.7% logits via the in-graph Mahalanobis gate).
+2. Switch to **Common bean** and run **Underexposed photo** to show pre-inference quality rejection (`poor_image_quality`), then toggle **ID / EN** to show the Indonesian smallholder workflow and **Crop Suitability** (`Open-Meteo` auto-lookup + fail-closed out-of-Indonesia abstention).
+3. Walk through `docs/evaluation/paddy-v1-gate-report.json`, `docs/evaluation/test-split-report.json`, and `docs/evaluation/INDONESIA_FIELD_PROTOCOL.md` to explain why benchmark pass rates and Indonesian field validity are strictly separated.
+4. Close on operational hardening: `/health/live` vs `/health/ready` with `LEAFSENTRY_PRELOAD_MODEL=1`, SHA-256 manifest verification, locked CPU wheels, non-root read-only container, and 199 automated tests in CI.
