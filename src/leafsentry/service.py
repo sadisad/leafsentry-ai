@@ -95,6 +95,10 @@ class LeafSentryService:
     def is_ready(self) -> bool:
         return self.predictor.is_ready
 
+    @property
+    def configured_triage_crops(self) -> frozenset[TriageCropId]:
+        return frozenset(self._crop_bindings)
+
     def warmup(self) -> None:
         for binding in self._crop_bindings.values():
             warmup_fn = getattr(binding.predictor, "warmup", None)

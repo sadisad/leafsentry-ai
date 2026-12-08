@@ -201,6 +201,11 @@ function renderCropSelector() {
       `No calibrated ${active.english_name.toLowerCase()} weights are active yet. Submitting with crop=${active.crop} intentionally returns HTTP 503 (crop_model_unavailable) rather than running the bean classifier on the wrong plant.`;
   }
 
+  setText(
+    ".sample-strip-label",
+    active.crop === "paddy" ? "Try a bean sample (cross-crop OOD check)" : "Try a sample",
+  );
+
   curlSnippet.textContent = `curl --fail-with-body \\\n  -F 'file=@leaf.jpg' \\\n  '${window.location.origin}/v1/predictions?crop=${encodeURIComponent(active.crop)}'`;
 }
 
@@ -575,7 +580,7 @@ function renderSuitability(payload) {
         action.className = "rec-action";
         action.textContent = "Open Leaf Triage";
         action.addEventListener("click", () => {
-          selectedCrop = "bean";
+          selectedCrop = item.crop_id === "padi_sawah" ? "paddy" : "bean";
           renderCropSelector();
           activateMode("triage");
           window.scrollTo({ top: 0, behavior: "smooth" });

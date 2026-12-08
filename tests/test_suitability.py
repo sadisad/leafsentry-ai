@@ -196,3 +196,34 @@ def test_suitability_http_endpoints() -> None:
     assert invalid.status_code == 422
     assert invalid.json()["error"]["code"] == "invalid_request"
     assert "schema validation" in invalid.json()["error"]["message"]
+
+
+def test_dynamic_triage_support_enables_padi_sawah_when_paddy_is_active() -> None:
+    default_crops = {item.crop_id: item for item in list_crop_profiles()}
+    assert default_crops["buncis"].leafsentry_triage_supported is True
+    assert default_crops["padi_sawah"].leafsentry_triage_supported is False
+
+    active_crops = {
+        item.crop_id: item
+        for item in list_crop_profiles(active_triage_crops=frozenset({"bean", "paddy"}))
+    }
+    assert active_crops["buncis"].leafsentry_triage_supported is True
+    assert active_crops["padi_sawah"].leafsentry_triage_supported is True
+    assert active_crops["cabai_rawit"].leafsentry_triage_supported is False
+
+    response = evaluate_suitability(
+        SuitabilityRequest(
+            latitude=-6.91,
+            longitude=107.61,
+            elevation_m=50,
+            season="wet",
+            soil_drainage="poor",
+            water_access="irrigated",
+        ),
+        request_id="req-paddy-active",
+        active_triage_crops=frozenset({"bean", "paddy"}),
+    )
+    by_id = {item.crop_id: item for item in response.recommendations}
+    assert by_id["padi_sawah"].leafsentry_triage_supported is True
+    assert by_id["buncis"].leafsentry_triage_supported is True
+    assert by_id["cabai_rawit"].leafsentry_triage_supported is False
