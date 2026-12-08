@@ -58,7 +58,7 @@ const I18N = {
     label_target_crop: "Target crop",
     crop_planned_title: "Planned crop · fail-closed gate",
     drop_title: "Choose or drop a leaf photo",
-    drop_help: "JPEG, PNG, or WebP up to 5 MB · min 96 × 96 px",
+    drop_help: "JPEG, PNG, or WebP up to 5 MB · min 96\u00A0×\u00A096\u00A0px",
     capture_tip:
       "Field tip: bright daylight, frame one leaf clearly, and hold steady to avoid blur.",
     btn_camera: "Take photo",
@@ -134,6 +134,7 @@ const I18N = {
     zone_midland: "Midland",
     zone_highland: "Highland",
     zone_oob: "Out of bounds",
+    zone_oob_range: ">2,600 m / outside ID",
     env_elev: "Elevation",
     env_rain: "14-day rainfall",
     env_season: "Season",
@@ -142,10 +143,16 @@ const I18N = {
     scope_prefix: "Scope boundary:",
     scope_body:
       "Educational engineering demo. This is not a field-validated diagnosis and provides no treatment recommendation or substitute for local agricultural extension advice.",
+    footer_copy:
+      "LeafSentry AI · Revision-pinned computer vision triage and deterministic Indonesian agro-climatic screening.",
+    footer_api: "API reference",
+    footer_openapi: "OpenAPI JSON",
+    footer_stats: "Live stats",
     status_ready: "Model ready",
     status_standby: "Model on-demand",
     status_unavailable: "API unavailable",
-    badge_active: "Active",
+    badge_selected: "Selected",
+    badge_active: "Ready",
     badge_ondemand: "On-demand",
     badge_planned: "Planned · 503",
     classes_word: "classes",
@@ -192,15 +199,15 @@ const I18N = {
     triage_title: "Triase Penyakit Daun",
     triage_lead:
       "Unggah atau potret daun untuk cek kualitas foto dan klasifikasi terkalibrasi dengan penolakan otomatis (abstain) saat bukti lemah.",
-    policy_conf: "Kepercayaan min.",
-    policy_margin: "Margin min.",
+    policy_conf: "Min. yakin",
+    policy_margin: "Min. margin",
     policy_limit: "Batas unggah",
     pane_input_title: "Input & model tanaman",
     btn_clear: "Hapus foto",
     label_target_crop: "Tanaman target",
     crop_planned_title: "Tanaman terencana · fail-closed",
-    drop_title: "Pilih atau seret foto daun",
-    drop_help: "JPEG, PNG, atau WebP maks. 5 MB · min. 96 × 96 px",
+    drop_title: "Pilih atau unggah foto daun",
+    drop_help: "JPEG, PNG, atau WebP maks. 5 MB · min. 96\u00A0×\u00A096\u00A0px",
     capture_tip:
       "Tips lapangan: cahaya alami terang, fokus pada 1 helai daun, dan tahan stabil agar tidak buram.",
     btn_camera: "Ambil foto",
@@ -213,7 +220,7 @@ const I18N = {
     sample_bean_dark: "Foto terlalu gelap",
     sample_paddy_blast: "Daun blas padi",
     sample_paddy_healthy: "Daun padi sehat",
-    sample_paddy_ood: "Salah tanaman · Buncis (OOD)",
+    sample_paddy_ood: "Salah tanaman · Buncis (uji tolak)",
     supported_classes: "Kelas penyakit didukung",
     readout_title: "Hasil pemeriksaan",
     badge_waiting: "Menunggu foto",
@@ -276,6 +283,7 @@ const I18N = {
     zone_midland: "Dataran menengah",
     zone_highland: "Dataran tinggi",
     zone_oob: "Luar cakupan",
+    zone_oob_range: ">2.600 m / luar ID",
     env_elev: "Elevasi",
     env_rain: "Hujan 14 hari",
     env_season: "Musim",
@@ -284,10 +292,16 @@ const I18N = {
     scope_prefix: "Batas cakupan:",
     scope_body:
       "Demo rekayasa edukatif. Bukan diagnosis lapangan tervalidasi, bukan rekomendasi pestisida/pengobatan, dan tidak menggantikan saran PPL setempat.",
+    footer_copy:
+      "LeafSentry AI · Triase visual penyakit daun berbasis model terkunci dan skrining agroklimat Indonesia.",
+    footer_api: "Referensi API",
+    footer_openapi: "JSON OpenAPI",
+    footer_stats: "Statistik langsung",
     status_ready: "Model siap",
     status_standby: "Model siap-panggil",
     status_unavailable: "API tidak tersedia",
-    badge_active: "Aktif",
+    badge_selected: "Dipilih",
+    badge_active: "Tersedia",
     badge_ondemand: "Siap-panggil",
     badge_planned: "Terencana · 503",
     classes_word: "kelas",
@@ -446,16 +460,22 @@ const TIER_LABELS_ID = {
   low: "Rendah",
 };
 
-const DISEASE_DISPLAY_LABELS = {
-  angular_leaf_spot: "Angular Leaf Spot · Bercak Daun Bersudut",
-  bean_rust: "Bean Rust · Karat Daun",
-  healthy: "Healthy · Sehat",
-  bacterial_leaf_blight: "Bacterial Leaf Blight · Hawar Daun Bakteri",
-  blast: "Blast · Blas Padi",
-  brown_spot: "Brown Spot · Bercak Coklat",
-  downy_mildew: "Downy Mildew · Bulai",
-  normal: "Normal · Sehat",
-  tungro: "Tungro · Virus Tungro",
+const DISEASE_BILINGUAL_PARTS = {
+  angular_leaf_spot: { en: "Angular Leaf Spot", id: "Bercak Daun Bersudut" },
+  bean_rust: { en: "Bean Rust", id: "Karat Daun" },
+  healthy: { en: "Healthy", id: "Sehat" },
+  bacterial_leaf_blight: { en: "Bacterial Leaf Blight", id: "Hawar Daun Bakteri" },
+  blast: { en: "Blast", id: "Blas Padi" },
+  brown_spot: { en: "Brown Spot", id: "Bercak Coklat" },
+  downy_mildew: { en: "Downy Mildew", id: "Bulai" },
+  normal: { en: "Normal", id: "Sehat" },
+  tungro: { en: "Tungro", id: "Virus Tungro" },
+};
+
+const CROP_SCOPE_NOTES_ID = {
+  bean: "Triase visual buncis terkalibrasi (ViT) pada dataset referensi terkunci; bukti tingkat model, bukan diagnosis lapangan.",
+  paddy:
+    "Skrining tingkat model pada 6 kelas Paddy Doctor (Tamil Nadu, India, CC BY 4.0) dengan gerbang penolakan OOD Mahalanobis; belum tervalidasi lapangan Indonesia.",
 };
 
 let currentLang = detectInitialLang();
@@ -493,8 +513,23 @@ function percent(value) {
   return value === null || value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 
+function diseaseParts(value) {
+  const pair = DISEASE_BILINGUAL_PARTS[value];
+  if (!pair) return { main: titleCase(value), sub: "" };
+  return currentLang === "id"
+    ? { main: pair.id, sub: pair.en }
+    : { main: pair.en, sub: pair.id };
+}
+
 function diseaseLabel(value) {
-  return DISEASE_DISPLAY_LABELS[value] || titleCase(value);
+  const parts = diseaseParts(value);
+  return parts.sub ? `${parts.main} · ${parts.sub}` : parts.main;
+}
+
+function diseaseChipLabel(value) {
+  const pair = DISEASE_BILINGUAL_PARTS[value];
+  if (!pair) return titleCase(value);
+  return currentLang === "id" ? pair.id : pair.en;
 }
 
 function humanLabel(value) {
@@ -571,8 +606,12 @@ function getSelectedCropMeta() {
   return triageCrops.find((item) => item.crop === selectedCrop) || triageCrops[0];
 }
 
-function cropBadgeSpec(status) {
-  if (status === "ready") return { text: t("badge_active"), cls: "badge-ok" };
+function cropBadgeSpec(status, isSelected) {
+  if (status === "ready") {
+    return isSelected
+      ? { text: t("badge_selected"), cls: "badge-ok" }
+      : { text: t("badge_active"), cls: "badge-neutral" };
+  }
   if (status === "not_ready") return { text: t("badge_ondemand"), cls: "badge-neutral" };
   return { text: t("badge_planned"), cls: "badge-warn" };
 }
@@ -580,27 +619,31 @@ function cropBadgeSpec(status) {
 function renderCropSelector() {
   clearChildren(cropSelector);
   triageCrops.forEach((item) => {
+    const isSelected = item.crop === selectedCrop;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "crop-option";
     button.setAttribute("role", "radio");
-    button.setAttribute("aria-checked", String(item.crop === selectedCrop));
+    button.setAttribute("aria-checked", String(isSelected));
 
     const top = document.createElement("div");
     top.className = "crop-option-top";
 
     const title = document.createElement("span");
     title.className = "crop-option-title";
-    title.textContent = item.local_name;
+    title.textContent = currentLang === "id" ? item.local_name : item.english_name;
 
-    const spec = cropBadgeSpec(item.status);
+    const spec = cropBadgeSpec(item.status, isSelected);
     const status = document.createElement("span");
     status.className = `badge ${spec.cls}`;
     status.textContent = spec.text;
 
     const sub = document.createElement("span");
     sub.className = "crop-option-sub";
-    sub.textContent = `${item.english_name} · ${item.labels.length} ${t("classes_word")}`;
+    sub.textContent =
+      currentLang === "id"
+        ? `${item.labels.length} ${t("classes_word")} · ${item.crop === "paddy" ? "ONNX OOD" : "ViT"}`
+        : `${item.local_name} · ${item.labels.length} ${t("classes_word")}`;
 
     top.append(title, status);
     button.append(top, sub);
@@ -615,10 +658,13 @@ function renderCropSelector() {
   clearChildren(cropClassesList);
   active.labels.forEach((label) => {
     const li = document.createElement("li");
-    li.textContent = humanLabel(label);
+    li.textContent = diseaseChipLabel(label);
     cropClassesList.appendChild(li);
   });
-  cropScopeNote.textContent = active.scope_note;
+  cropScopeNote.textContent =
+    currentLang === "id" && CROP_SCOPE_NOTES_ID[active.crop]
+      ? CROP_SCOPE_NOTES_ID[active.crop]
+      : active.scope_note;
 
   const isUnconfigured = active.status === "unconfigured";
   cropUnavailableNote.hidden = !isUnconfigured;
@@ -717,21 +763,39 @@ function renderScores(scores) {
   scores.forEach((score) => {
     const row = document.createElement("div");
     const label = document.createElement("span");
+    const main = document.createElement("span");
     const track = document.createElement("span");
     const fill = document.createElement("span");
     const value = document.createElement("span");
+    const parts = diseaseParts(score.label);
     row.className = "score-row";
     label.className = "score-label";
+    main.className = "score-label-main";
+    main.textContent = parts.main;
+    label.appendChild(main);
+    if (parts.sub) {
+      const sub = document.createElement("span");
+      sub.className = "score-label-sub";
+      sub.textContent = parts.sub;
+      label.appendChild(sub);
+    }
     track.className = "score-track";
     fill.className = "score-fill";
     value.className = "score-value";
-    label.textContent = diseaseLabel(score.label);
-    fill.style.width = `${Math.max(0, Math.min(100, score.probability * 100))}%`;
+    const pctVal = Math.max(0, Math.min(100, score.probability * 100));
+    fill.style.width = pctVal > 0 && pctVal < 1.5 ? "1.5%" : `${pctVal}%`;
     value.textContent = percent(score.probability);
     track.appendChild(fill);
     row.append(label, track, value);
     list.appendChild(row);
   });
+}
+
+function scrollOutputIntoViewOnMobile(targetEl) {
+  if (window.innerWidth > 960 || !targetEl) return;
+  const pane = targetEl.closest(".pane-output") || targetEl;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  pane.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
 }
 
 function appendMetric(list, name, value) {
@@ -794,6 +858,7 @@ function renderResult(payload, shouldFocus = true) {
   result.hidden = false;
   if (shouldFocus) {
     result.focus({ preventScroll: true });
+    scrollOutputIntoViewOnMobile(result);
   }
 }
 
@@ -1073,6 +1138,7 @@ function renderSuitability(payload, shouldFocus = true) {
   suitResult.hidden = false;
   if (shouldFocus) {
     suitResult.focus({ preventScroll: true });
+    scrollOutputIntoViewOnMobile(suitResult);
   }
 }
 

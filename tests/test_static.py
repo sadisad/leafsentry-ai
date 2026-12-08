@@ -55,3 +55,10 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert 'id="camera-input"' in html
     assert 'capture="environment"' in html
     assert 'data-lang="id"' in html
+    assert 'data-i18n="footer_copy"' in html
+    assert 'data-i18n="footer_api"' in html
+    assert "96&nbsp;\u00d7&nbsp;96&nbsp;px" in html
+    assert "safe-area-inset-bottom" in css
+    assert ".footer-links a" in css
+    assert "CROP_SCOPE_NOTES_ID" in javascript
+    assert "scrollOutputIntoViewOnMobile" in javascript
