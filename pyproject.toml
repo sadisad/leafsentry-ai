@@ -65,7 +65,7 @@ include-package-data = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-leafsentry = ["static/*", "static/fonts/*"]
+leafsentry = ["static/*", "static/fonts/*", "static/samples/*"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
