@@ -27,6 +27,7 @@
           aria-selected="true"
           aria-controls="panel-triage"
           data-mode="triage"
+          data-i18n="tab_triage"
         >Leaf Triage</button>
         <button
           type="button"
@@ -36,15 +37,20 @@
           aria-selected="false"
           aria-controls="panel-suitability"
           data-mode="suitability"
+          data-i18n="tab_suitability"
         >Crop Suitability</button>
       </nav>
 
       <div class="appbar-meta">
+        <div class="lang-switch" role="group" aria-label="Interface language">
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="id" aria-pressed="false">ID</button>
+        </div>
         <div class="status-pill" id="model-state" role="status" aria-live="polite">
           <span class="status-dot" aria-hidden="true"></span>
           <span id="model-state-text">Checking readiness</span>
         </div>
-        <a class="nav-link" href="/docs">API docs</a>
+        <a class="nav-link" href="/docs" data-i18n="nav_docs">API docs</a>
       </div>
     </div>
   </header>
@@ -58,28 +64,28 @@
     >
       <div class="bench-header">
         <div>
-          <h1>Leaf Disease Triage</h1>
-          <p class="bench-lead">Upload a leaf photo to run image-quality checks and calibrated classification with selective abstention.</p>
+          <h1 data-i18n="triage_title">Leaf Disease Triage</h1>
+          <p class="bench-lead" data-i18n="triage_lead">Upload a leaf photo to run image-quality checks and calibrated classification with selective abstention.</p>
         </div>
         <dl class="policy-strip" aria-label="Active abstention policy">
-          <div><dt>Min confidence</dt><dd>75%</dd></div>
-          <div><dt>Min margin</dt><dd>20%</dd></div>
-          <div><dt>Upload limit</dt><dd>5 MB</dd></div>
+          <div><dt data-i18n="policy_conf">Min confidence</dt><dd>75%</dd></div>
+          <div><dt data-i18n="policy_margin">Min margin</dt><dd>20%</dd></div>
+          <div><dt data-i18n="policy_limit">Upload limit</dt><dd>5 MB</dd></div>
         </dl>
       </div>
 
       <div class="split-bench">
         <div class="pane pane-input">
           <div class="pane-head">
-            <h2>Input &amp; crop model</h2>
-            <button type="button" class="link-button" id="reset-button" hidden>Clear image</button>
+            <h2 data-i18n="pane_input_title">Input &amp; crop model</h2>
+            <button type="button" class="link-button" id="reset-button" data-i18n="btn_clear" hidden>Clear image</button>
           </div>
 
           <div class="field-group">
-            <span class="field-label">Target crop</span>
+            <span class="field-label" data-i18n="label_target_crop">Target crop</span>
             <div class="crop-grid" id="crop-selector" role="radiogroup" aria-label="Target crop"></div>
             <div class="callout callout-warn" id="crop-unavailable-note" hidden>
-              <strong id="crop-unavailable-title">Planned crop · fail-closed gate</strong>
+              <strong id="crop-unavailable-title" data-i18n="crop_planned_title">Planned crop · fail-closed gate</strong>
               <p id="crop-unavailable-body"></p>
             </div>
           </div>
@@ -93,10 +99,13 @@
                 <line x1="12" y1="3" x2="12" y2="15"/>
               </svg>
               <span class="drop-text">
-                <span class="drop-title">Choose or drop a leaf photo</span>
-                <span class="drop-help">JPEG, PNG, or WebP up to 5 MB · min 96 × 96 px</span>
+                <span class="drop-title" data-i18n="drop_title">Choose or drop a leaf photo</span>
+                <span class="drop-help" data-i18n="drop_help">JPEG, PNG, or WebP up to 5 MB · min 96 × 96 px</span>
               </span>
             </label>
+            <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
+
+            <p class="capture-tip" data-i18n="capture_tip">Field tip: bright daylight, frame one leaf clearly, and hold steady to avoid blur.</p>
 
             <div class="preview-shell" id="preview-shell" hidden>
               <img id="preview-image" alt="Selected leaf photo preview">
@@ -106,27 +115,34 @@
               </div>
             </div>
 
-            <div class="form-actions">
-              <button class="btn-primary" id="inspect-button" type="submit" disabled>Inspect image</button>
+            <div class="form-actions form-actions-split">
+              <button class="btn-secondary" id="camera-button" type="button">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                  <circle cx="12" cy="13" r="4"/>
+                </svg>
+                <span data-i18n="btn_camera">Take photo</span>
+              </button>
+              <button class="btn-primary" id="inspect-button" type="submit" data-i18n="btn_inspect" disabled>Inspect image</button>
             </div>
           </form>
 
           <div class="sample-strip" aria-label="One-click test samples">
             <span class="sample-label" id="sample-strip-label">Try a bean sample</span>
             <div class="sample-row" id="sample-row">
-              <button type="button" class="sample-chip" data-crop="bean" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="accepted-angular-leaf-spot.jpg">Clear diseased leaf</button>
-              <button type="button" class="sample-chip" data-crop="bean" data-sample="/static/samples/abstained-ambiguous-leaf.jpg" data-filename="abstained-ambiguous-leaf.jpg">Ambiguous leaf</button>
-              <button type="button" class="sample-chip" data-crop="bean" data-sample="/static/samples/abstained-underexposed.jpg" data-filename="abstained-underexposed.jpg">Underexposed photo</button>
-              <button type="button" class="sample-chip" data-crop="paddy" data-sample="/static/samples/paddy-blast.jpg" data-filename="paddy-blast.jpg" hidden>Rice blast leaf</button>
-              <button type="button" class="sample-chip" data-crop="paddy" data-sample="/static/samples/paddy-healthy.jpg" data-filename="paddy-healthy.jpg" hidden>Healthy paddy leaf</button>
-              <button type="button" class="sample-chip" data-crop="paddy" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="ood-bean-on-paddy.jpg" hidden>Wrong plant · Bean (OOD)</button>
+              <button type="button" class="sample-chip" data-crop="bean" data-i18n="sample_bean_clear" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="accepted-angular-leaf-spot.jpg">Clear diseased leaf</button>
+              <button type="button" class="sample-chip" data-crop="bean" data-i18n="sample_bean_ambig" data-sample="/static/samples/abstained-ambiguous-leaf.jpg" data-filename="abstained-ambiguous-leaf.jpg">Ambiguous leaf</button>
+              <button type="button" class="sample-chip" data-crop="bean" data-i18n="sample_bean_dark" data-sample="/static/samples/abstained-underexposed.jpg" data-filename="abstained-underexposed.jpg">Underexposed photo</button>
+              <button type="button" class="sample-chip" data-crop="paddy" data-i18n="sample_paddy_blast" data-sample="/static/samples/paddy-blast.jpg" data-filename="paddy-blast.jpg" hidden>Rice blast leaf</button>
+              <button type="button" class="sample-chip" data-crop="paddy" data-i18n="sample_paddy_healthy" data-sample="/static/samples/paddy-healthy.jpg" data-filename="paddy-healthy.jpg" hidden>Healthy paddy leaf</button>
+              <button type="button" class="sample-chip" data-crop="paddy" data-i18n="sample_paddy_ood" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="ood-bean-on-paddy.jpg" hidden>Wrong plant · Bean (OOD)</button>
             </div>
           </div>
 
           <div class="inline-feedback" id="message" aria-live="polite" role="status"></div>
 
           <div class="spec-box">
-            <h3>Supported classes</h3>
+            <h3 data-i18n="supported_classes">Supported classes</h3>
             <ul class="class-tags" id="crop-classes-list"></ul>
             <p class="spec-note" id="crop-scope-note"></p>
           </div>
@@ -135,32 +151,32 @@
         <div class="pane pane-output" aria-live="polite">
           <div id="result-empty" class="empty-bench">
             <div class="pane-head">
-              <h2>Inspection readout</h2>
-              <span class="badge badge-neutral">Waiting for image</span>
+              <h2 data-i18n="readout_title">Inspection readout</h2>
+              <span class="badge badge-neutral" data-i18n="badge_waiting">Waiting for image</span>
             </div>
-            <p class="empty-copy">Uploads pass through two deterministic gates before any class label is returned. Blurry, poorly exposed, or ambiguous photos abstain instead of returning a forced guess.</p>
+            <p class="empty-copy" data-i18n="empty_triage_copy">Uploads pass through two deterministic gates before any class label is returned. Blurry, poorly exposed, or ambiguous photos abstain instead of returning a forced guess.</p>
 
             <ol class="pipeline-list">
               <li>
                 <span class="step-num" aria-hidden="true">01</span>
                 <div>
-                  <strong>Image quality gate</strong>
-                  <span>Checks file signature, resolution bounds, brightness, contrast, and focus sharpness.</span>
+                  <strong data-i18n="step1_title">Image quality gate</strong>
+                  <span data-i18n="step1_desc">Checks file signature, resolution bounds, brightness, contrast, and focus sharpness.</span>
                 </div>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">02</span>
                 <div>
-                  <strong>Calibrated prediction &amp; abstention</strong>
-                  <span>Applies temperature scaling to revision-pinned logits and accepts only when confidence and top-two margin clear policy thresholds.</span>
+                  <strong data-i18n="step2_title">Calibrated prediction &amp; abstention</strong>
+                  <span data-i18n="step2_desc">Applies temperature scaling to revision-pinned logits and accepts only when confidence and top-two margin clear policy thresholds.</span>
                 </div>
               </li>
             </ol>
 
             <div class="code-box">
               <div class="code-box-head">
-                <span>Reproduce from terminal</span>
-                <button type="button" class="mini-button" id="copy-curl-button">Copy curl</button>
+                <span data-i18n="reproduce_terminal">Reproduce from terminal</span>
+                <button type="button" class="mini-button" id="copy-curl-button" data-i18n="btn_copy_curl">Copy curl</button>
               </div>
               <pre><code id="curl-snippet">curl --fail-with-body -F 'file=@leaf.jpg' https://leafsentry.syd.my.id/v1/predictions?crop=bean</code></pre>
             </div>
@@ -168,7 +184,7 @@
 
           <section class="result" id="result" aria-labelledby="result-title" tabindex="-1" hidden>
             <div class="pane-head">
-              <h2 id="result-title">Inspection readout</h2>
+              <h2 id="result-title" data-i18n="readout_title">Inspection readout</h2>
               <span class="badge" id="decision-badge"></span>
             </div>
 
@@ -178,30 +194,30 @@
             </div>
 
             <div class="metric-row" aria-label="Uncertainty metrics">
-              <div><span>Confidence</span><strong id="confidence-value">—</strong></div>
-              <div><span>Top-2 margin</span><strong id="margin-value">—</strong></div>
-              <div><span>Entropy</span><strong id="entropy-value">—</strong></div>
-              <div><span>Latency</span><strong id="latency-value">—</strong></div>
+              <div><span data-i18n="metric_conf">Confidence</span><strong id="confidence-value">—</strong></div>
+              <div><span data-i18n="metric_margin">Top-2 margin</span><strong id="margin-value">—</strong></div>
+              <div><span data-i18n="metric_entropy">Entropy</span><strong id="entropy-value">—</strong></div>
+              <div><span data-i18n="metric_latency">Latency</span><strong id="latency-value">—</strong></div>
             </div>
 
             <div class="sub-block">
-              <h3>Class probabilities</h3>
+              <h3 data-i18n="heading_class_probs">Class probabilities</h3>
               <div id="score-list" class="score-list"></div>
             </div>
 
             <div class="sub-block">
-              <h3>Image quality metrics</h3>
+              <h3 data-i18n="heading_quality">Image quality metrics</h3>
               <p class="sub-copy" id="quality-summary"></p>
               <dl id="quality-metrics" class="kv-grid"></dl>
             </div>
 
             <details class="trace">
-              <summary>Audit trace</summary>
+              <summary data-i18n="audit_trace">Audit trace</summary>
               <dl>
-                <div><dt>Request ID</dt><dd id="request-id"></dd></div>
-                <div><dt>Crop</dt><dd id="result-crop"></dd></div>
-                <div><dt>Model revision</dt><dd id="model-revision"></dd></div>
-                <div><dt>Policy</dt><dd id="policy-summary"></dd></div>
+                <div><dt data-i18n="trace_req">Request ID</dt><dd id="request-id"></dd></div>
+                <div><dt data-i18n="trace_crop">Crop</dt><dd id="result-crop"></dd></div>
+                <div><dt data-i18n="trace_rev">Model revision</dt><dd id="model-revision"></dd></div>
+                <div><dt data-i18n="trace_policy">Policy</dt><dd id="policy-summary"></dd></div>
               </dl>
             </details>
           </section>
@@ -218,86 +234,86 @@
     >
       <div class="bench-header">
         <div>
-          <h1>Indonesian Crop Suitability</h1>
-          <p class="bench-lead">Rank smallholder crop compatibility from coordinates using live Open-Meteo elevation and 14-day rainfall lookup, validated for Indonesian agro-climate bounds (0–2,600 m).</p>
+          <h1 data-i18n="suit_title">Indonesian Crop Suitability</h1>
+          <p class="bench-lead" data-i18n="suit_lead">Rank smallholder crop compatibility from coordinates using live Open-Meteo elevation and 14-day rainfall lookup, validated for Indonesian agro-climate bounds (0–2,600 m).</p>
         </div>
       </div>
 
       <div class="split-bench">
         <div class="pane pane-input">
           <div class="pane-head">
-            <h2>Location &amp; field inputs</h2>
-            <button type="button" class="link-button" id="geo-button">Use my location</button>
+            <h2 data-i18n="suit_input_title">Location &amp; field inputs</h2>
+            <button type="button" class="link-button" id="geo-button" data-i18n="btn_geo">Use my location</button>
           </div>
 
           <div class="field-group">
             <div class="field-label-row">
-              <span class="field-label">Indonesian reference sites</span>
-              <button type="button" class="subtle-link" id="oob-preset" data-lat="48.8566" data-lon="2.3522">Test out-of-bounds</button>
+              <span class="field-label" data-i18n="suit_sites_label">Indonesian reference sites</span>
+              <button type="button" class="subtle-link" id="oob-preset" data-lat="48.8566" data-lon="2.3522" data-i18n="btn_oob">Test out-of-bounds</button>
             </div>
             <div class="preset-row" id="suitability-presets">
-              <button type="button" class="preset-chip" data-lat="-6.81" data-lon="107.61">Lembang · Highland</button>
-              <button type="button" class="preset-chip" data-lat="-6.32" data-lon="107.30">Karawang · Lowland</button>
-              <button type="button" class="preset-chip" data-lat="-7.20" data-lon="109.91">Dieng · High-altitude</button>
+              <button type="button" class="preset-chip" data-lat="-6.81" data-lon="107.61" data-i18n="preset_lembang">Lembang · Highland</button>
+              <button type="button" class="preset-chip" data-lat="-6.32" data-lon="107.30" data-i18n="preset_karawang">Karawang · Lowland</button>
+              <button type="button" class="preset-chip" data-lat="-7.20" data-lon="109.91" data-i18n="preset_dieng">Dieng · High-altitude</button>
             </div>
           </div>
 
           <form id="suitability-form" novalidate>
             <div class="input-row">
               <label class="field">
-                <span>Latitude</span>
+                <span data-i18n="field_lat">Latitude</span>
                 <input id="suit-lat" name="latitude" type="number" step="0.0001" value="-6.81" required>
               </label>
               <label class="field">
-                <span>Longitude</span>
+                <span data-i18n="field_lon">Longitude</span>
                 <input id="suit-lon" name="longitude" type="number" step="0.0001" value="107.61" required>
               </label>
             </div>
 
             <div class="input-row">
               <label class="field">
-                <span>Soil drainage</span>
+                <span data-i18n="field_drainage">Soil drainage</span>
                 <select id="suit-drainage" name="soil_drainage">
-                  <option value="moderate" selected>Moderate</option>
-                  <option value="well_drained">Well drained</option>
-                  <option value="poor">Poor / waterlogged</option>
+                  <option value="moderate" data-i18n="opt_moderate" selected>Moderate</option>
+                  <option value="well_drained" data-i18n="opt_well_drained">Well drained</option>
+                  <option value="poor" data-i18n="opt_poor">Poor / waterlogged</option>
                 </select>
               </label>
               <label class="field">
-                <span>Water access</span>
+                <span data-i18n="field_water">Water access</span>
                 <select id="suit-water" name="water_access">
-                  <option value="rainfed" selected>Rainfed (Tadah hujan)</option>
-                  <option value="irrigated">Irrigated (Irigasi)</option>
+                  <option value="rainfed" data-i18n="opt_rainfed" selected>Rainfed (Tadah hujan)</option>
+                  <option value="irrigated" data-i18n="opt_irrigated">Irrigated (Irigasi)</option>
                 </select>
               </label>
             </div>
 
             <label class="checkbox-field">
               <input id="suit-auto" name="auto_lookup" type="checkbox" checked>
-              <span>Fetch elevation &amp; 14-day rainfall from Open-Meteo</span>
+              <span data-i18n="field_auto">Fetch elevation &amp; 14-day rainfall from Open-Meteo</span>
             </label>
 
             <details class="override-drawer">
-              <summary>Manual elevation &amp; season overrides</summary>
+              <summary data-i18n="override_summary">Manual elevation &amp; season overrides</summary>
               <div class="input-row override-fields">
                 <label class="field">
-                  <span>Elevation (m)</span>
+                  <span data-i18n="field_elev">Elevation (m)</span>
                   <input id="suit-elev" name="elevation_m" type="number" min="0" max="5000" placeholder="Auto">
                 </label>
                 <label class="field">
-                  <span>Season</span>
+                  <span data-i18n="field_season">Season</span>
                   <select id="suit-season" name="season">
-                    <option value="">Auto from rainfall</option>
-                    <option value="wet">Wet (Musim hujan)</option>
-                    <option value="transition">Transition (Pancaroba)</option>
-                    <option value="dry">Dry (Musim kemarau)</option>
+                    <option value="" data-i18n="opt_season_auto">Auto from rainfall</option>
+                    <option value="wet" data-i18n="opt_season_wet">Wet (Musim hujan)</option>
+                    <option value="transition" data-i18n="opt_season_trans">Transition (Pancaroba)</option>
+                    <option value="dry" data-i18n="opt_season_dry">Dry (Musim kemarau)</option>
                   </select>
                 </label>
               </div>
             </details>
 
             <div class="form-actions">
-              <button class="btn-primary" id="suit-submit" type="submit">Screen suitability</button>
+              <button class="btn-primary" id="suit-submit" type="submit" data-i18n="btn_screen">Screen suitability</button>
             </div>
           </form>
 
@@ -307,21 +323,21 @@
         <div class="pane pane-output" aria-live="polite">
           <div id="suit-empty" class="empty-bench">
             <div class="pane-head">
-              <h2>Suitability readout</h2>
-              <span class="badge badge-neutral">Ready to screen</span>
+              <h2 data-i18n="suit_readout_title">Suitability readout</h2>
+              <span class="badge badge-neutral" data-i18n="badge_ready_screen">Ready to screen</span>
             </div>
-            <p class="empty-copy">Select a reference site or enter coordinates to rank smallholder crops across Indonesian elevation bands. Coordinates outside Indonesia or above 2,600 m abstain cleanly.</p>
+            <p class="empty-copy" data-i18n="empty_suit_copy">Select a reference site or enter coordinates to rank smallholder crops across Indonesian elevation bands. Coordinates outside Indonesia or above 2,600 m abstain cleanly.</p>
             <div class="zone-strip" aria-label="Indonesian elevation zones">
-              <div><strong>Lowland</strong><span>0 – 400 m</span></div>
-              <div><strong>Midland</strong><span>400 – 900 m</span></div>
-              <div><strong>Highland</strong><span>900 – 2,600 m</span></div>
-              <div><strong>Out of bounds</strong><span>&gt;2,600 m or outside ID</span></div>
+              <div><strong data-i18n="zone_lowland">Lowland</strong><span>0 – 400 m</span></div>
+              <div><strong data-i18n="zone_midland">Midland</strong><span>400 – 900 m</span></div>
+              <div><strong data-i18n="zone_highland">Highland</strong><span>900 – 2,600 m</span></div>
+              <div><strong data-i18n="zone_oob">Out of bounds</strong><span>&gt;2,600 m / luar ID</span></div>
             </div>
           </div>
 
           <section id="suit-result" class="result" tabindex="-1" hidden>
             <div class="pane-head">
-              <h2 id="suit-result-title">Suitability readout</h2>
+              <h2 id="suit-result-title" data-i18n="suit_readout_title">Suitability readout</h2>
               <span class="badge" id="suit-decision-badge"></span>
             </div>
 
@@ -331,15 +347,15 @@
             </div>
 
             <div class="metric-row metric-row-suit" id="suit-env-row" aria-label="Resolved agro-climatic profile">
-              <div><span>Elevation</span><strong id="suit-env-elev">—</strong></div>
-              <div><span>14-day rainfall</span><strong id="suit-env-rain">—</strong></div>
-              <div><span>Season</span><strong class="metric-text" id="suit-env-season">—</strong></div>
-              <div><span>Field profile</span><strong class="metric-text" id="suit-env-field">—</strong></div>
+              <div><span data-i18n="env_elev">Elevation</span><strong id="suit-env-elev">—</strong></div>
+              <div><span data-i18n="env_rain">14-day rainfall</span><strong id="suit-env-rain">—</strong></div>
+              <div><span data-i18n="env_season">Season</span><strong class="metric-text" id="suit-env-season">—</strong></div>
+              <div><span data-i18n="env_field">Field profile</span><strong class="metric-text" id="suit-env-field">—</strong></div>
             </div>
             <p class="provenance-note" id="suit-provenance"></p>
 
             <div class="sub-block" id="suit-rec-block">
-              <h3>Ranked crop compatibility</h3>
+              <h3 data-i18n="heading_ranked_crops">Ranked crop compatibility</h3>
               <div id="suit-rec-list" class="rec-list"></div>
             </div>
 
@@ -350,8 +366,8 @@
     </section>
 
     <aside class="scope-bar" aria-label="Scope boundary">
-      <strong>Scope boundary:</strong>
-      <span>Educational engineering demo. This is not a field-validated diagnosis and provides no treatment recommendation or substitute for local agricultural extension advice.</span>
+      <strong data-i18n="scope_prefix">Scope boundary:</strong>
+      <span data-i18n="scope_body">Educational engineering demo. This is not a field-validated diagnosis and provides no treatment recommendation or substitute for local agricultural extension advice.</span>
     </aside>
   </main>
 

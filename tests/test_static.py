@@ -51,3 +51,7 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert static.joinpath("samples").joinpath("paddy-blast.jpg").is_file()
     assert static.joinpath("samples").joinpath("paddy-healthy.jpg").is_file()
     assert static.joinpath("samples").joinpath("ATTRIBUTION.md").is_file()
+    html = static.joinpath("index.html").read_text(encoding="utf-8")
+    assert 'id="camera-input"' in html
+    assert 'capture="environment"' in html
+    assert 'data-lang="id"' in html

@@ -20,7 +20,7 @@ The screenshot above shows the live operational workbench (Leaf Triage and Crop 
 - **Common bean (`crop=bean`, pinned ViT `nateraw/vit-base-beans@41f85ace`)**: reproduced **96.875% top-1 accuracy on 128 upstream test images**. At the default score policy (`confidence >= 0.75`, `margin >= 0.20`), coverage was **99.219%**, accepted-set accuracy **97.638%**, and accepted-set risk **2.362%**. [Full bean report and failure analysis](docs/evaluation/README.md).
 - **Rice / Padi sawah (`crop=paddy`, calibrated MobileNetV3-Large ONNX `leafsentry/paddy-mobilenet_v3_large@a3388fdd`)**: trained on the 6-class [Paddy Doctor](https://huggingface.co/datasets/anthony2261/paddy-disease-classification) subset (CC BY 4.0) with baked temperature scaling (`T=0.6395`) and a train-fitted Ledoit-Wolf Mahalanobis OOD gate (zero test/OOD leakage). On **999 held-out Paddy test images**: **96.90% top-1 accuracy**, **98.11% accepted-set accuracy** at **95.10% coverage** (**1.62% ECE**, all 6 classes >= 95% accepted accuracy). On **128 held-out Makerere bean leaves (cross-crop OOD)**: **96.88% rejection rate** (124/128 abstained). ONNX Runtime CPU parity `1.96e-5`, warm CPU P95 latency **33.6 ms** (median **15.1 ms**). [Full ADR-0001 gate report](docs/evaluation/paddy-v1-gate-report.json).
 
-Both are model-level screening evidence, not Indonesian field-validated diagnoses.
+Both are model-level screening evidence, not Indonesian field-validated diagnoses. Before claiming Indonesian field validity, audit any local smartphone photo set end-to-end with `scripts/evaluate_field_set.py` under the zero-leakage [Indonesian Field Validation Protocol](docs/evaluation/INDONESIA_FIELD_PROTOCOL.md).
 
 ## What this project demonstrates
 
