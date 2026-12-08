@@ -313,7 +313,7 @@ a {
 
 .bench-lead {
   margin: 0.3rem 0 0;
-  max-width: 68ch;
+  max-width: 78ch;
   color: var(--ink-secondary);
   font-size: 0.9rem;
 }
@@ -961,6 +961,7 @@ h3 {
 }
 
 .score-track {
+  display: block;
   height: 7px;
   border-radius: 999px;
   overflow: hidden;
@@ -968,6 +969,7 @@ h3 {
 }
 
 .score-fill {
+  display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--accent);
