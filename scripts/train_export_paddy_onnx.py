@@ -199,12 +199,72 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--revision", type=str, default="paddy-v1")
+    parser.add_argument("--onnx-filename", type=str, default="paddy_v1.onnx")
+    parser.add_argument(
+        "--split-manifest",
+        type=Path,
+        default=None,
+        help="Optional existing split_manifest.json to reuse exact pinned train/val/test splits.",
+    )
+    parser.add_argument(
+        "--domain-generalization",
+        action="store_true",
+        help=(
+            "Enable v2 domain-generalization recipe: stronger scale/rotation/color/blur/"
+            "erasing augmentation plus inverse-sqrt class-balanced cross-entropy loss."
+        ),
+    )
+    parser.add_argument(
+        "--freeze-blocks",
+        type=int,
+        default=0,
+        help="Freeze the first N blocks of model.features (0 trains full backbone).",
+    )
+    parser.add_argument(
+        "--mahalanobis-shrinkage",
+        type=float,
+        default=0.15,
+        help="Ledoit-Wolf-style covariance shrinkage toward isotropic variance (0..1).",
+    )
+    parser.add_argument(
+        "--mahalanobis-quantile",
+        type=float,
+        default=98.0,
+        help="Validation percentile used as Mahalanobis attenuation midpoint.",
+    )
     parser.add_argument(
         "--allow-failed-gates",
         action="store_true",
         help="Exit 0 even if an ADR-0001 gate fails (for exploratory runs only).",
     )
     return parser.parse_args(argv)
+
+
+def _records_from_split_manifest(
+    manifest_path: Path, data_dir: Path, labels: tuple[str, ...]
+) -> tuple[list[SampleRecord], list[SampleRecord], list[SampleRecord]]:
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    label_to_idx = {name: idx for idx, name in enumerate(labels)}
+    splits: dict[str, list[SampleRecord]] = {}
+    for split_name in ("train", "val", "test"):
+        items: list[SampleRecord] = []
+        for entry in payload["splits"][split_name]:
+            path = data_dir / entry["relpath"]
+            if not path.is_file():
+                raise FileNotFoundError(
+                    f"Split manifest image '{path}' missing under '{data_dir}'."
+                )
+            label_name = str(entry["label"])
+            items.append(
+                SampleRecord(
+                    path=path,
+                    label_idx=label_to_idx[label_name],
+                    label_name=label_name,
+                    sha256=str(entry["sha256"]),
+                )
+            )
+        splits[split_name] = items
+    return splits["train"], splits["val"], splits["test"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -219,9 +279,18 @@ def main(argv: list[str] | None = None) -> int:
     np.random.seed(args.seed)
     random.seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cpu":
+        import os
 
-    records = _discover_class_samples(args.data_dir, PADDY_V1_LABELS)
-    train_recs, val_recs, test_recs = _stratified_split(records, seed=args.seed)
+        torch.set_num_threads(max(1, os.cpu_count() or 2))
+
+    if args.split_manifest is not None:
+        train_recs, val_recs, test_recs = _records_from_split_manifest(
+            args.split_manifest, args.data_dir, PADDY_V1_LABELS
+        )
+    else:
+        records = _discover_class_samples(args.data_dir, PADDY_V1_LABELS)
+        train_recs, val_recs, test_recs = _stratified_split(records, seed=args.seed)
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     split_manifest = {
@@ -244,15 +313,31 @@ def main(argv: list[str] | None = None) -> int:
     split_manifest_path.write_text(json.dumps(split_manifest, indent=2) + "\n", encoding="utf-8")
     split_digest = hashlib.sha256(split_manifest_path.read_bytes()).hexdigest()[:12]
 
-    train_tf = transforms.Compose(
-        [
-            transforms.RandomResizedCrop(INPUT_SIZE, scale=(0.8, 1.0)),
-            transforms.RandomHorizontalFlip(),
-            transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.1),
-            transforms.ToTensor(),
-            transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
-        ]
-    )
+    if args.domain_generalization:
+        train_tf = transforms.Compose(
+            [
+                transforms.RandomResizedCrop(INPUT_SIZE, scale=(0.45, 1.0), ratio=(0.75, 1.33)),
+                transforms.RandomHorizontalFlip(p=0.5),
+                transforms.RandomVerticalFlip(p=0.25),
+                transforms.RandomRotation(25),
+                transforms.ColorJitter(brightness=0.30, contrast=0.30, saturation=0.25, hue=0.06),
+                transforms.RandomAutocontrast(p=0.25),
+                transforms.RandomApply([transforms.GaussianBlur(3, sigma=(0.1, 1.2))], p=0.20),
+                transforms.ToTensor(),
+                transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+                transforms.RandomErasing(p=0.15, scale=(0.02, 0.12)),
+            ]
+        )
+    else:
+        train_tf = transforms.Compose(
+            [
+                transforms.RandomResizedCrop(INPUT_SIZE, scale=(0.8, 1.0)),
+                transforms.RandomHorizontalFlip(),
+                transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.1),
+                transforms.ToTensor(),
+                transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+            ]
+        )
 
     class _RecordDataset(Dataset[tuple[Any, int]]):
         def __init__(self, items: list[SampleRecord], train: bool) -> None:
@@ -289,9 +374,22 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     model = _build_backbone(args.backbone, len(PADDY_V1_LABELS)).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    if args.freeze_blocks > 0:
+        for param in model.features[: args.freeze_blocks].parameters():
+            param.requires_grad_(False)
+    trainable_params = [param for param in model.parameters() if param.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_params, lr=args.lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, args.epochs))
-    criterion = nn.CrossEntropyLoss(label_smoothing=0.05)
+    if args.domain_generalization:
+        class_counts = np.bincount(
+            [r.label_idx for r in train_recs], minlength=len(PADDY_V1_LABELS)
+        ).astype(np.float64)
+        inv_sqrt = np.sqrt(len(train_recs) / (len(PADDY_V1_LABELS) * np.maximum(class_counts, 1.0)))
+        inv_sqrt = inv_sqrt / inv_sqrt.mean()
+        weight_tensor = torch.tensor(inv_sqrt, dtype=torch.float32, device=device)
+        criterion = nn.CrossEntropyLoss(weight=weight_tensor, label_smoothing=0.05)
+    else:
+        criterion = nn.CrossEntropyLoss(label_smoothing=0.05)
 
     best_val_loss = float("inf")
     best_state: dict[str, Any] | None = None
@@ -364,7 +462,7 @@ def main(argv: list[str] | None = None) -> int:
         centered[mask] = train_emb[mask] - class_means[c]
 
     cov = (centered.T @ centered) / max(1, len(train_emb) - n_classes)
-    shrinkage = 0.15
+    shrinkage = float(args.mahalanobis_shrinkage)
     avg_var = float(np.trace(cov) / d_dim)
     cov_reg = (1.0 - shrinkage) * cov + shrinkage * avg_var * np.eye(d_dim, dtype=np.float64)
     prec = np.linalg.inv(cov_reg)
@@ -377,8 +475,8 @@ def main(argv: list[str] | None = None) -> int:
         for c in range(n_classes)
     ]
     val_min_dists = np.min(np.stack(val_dists_per_class, axis=1), axis=1)
-    q50, q98, q99 = np.percentile(val_min_dists, [50, 98, 99])
-    dist_threshold = float(q98)
+    q50, q_thr, q99 = np.percentile(val_min_dists, [50, float(args.mahalanobis_quantile), 99])
+    dist_threshold = float(q_thr)
     dist_scale = float(max(0.5, 0.12 * (q99 - q50)))
 
     temperature = fit_temperature(val_logits_raw, val_targets)
@@ -423,7 +521,7 @@ def main(argv: list[str] | None = None) -> int:
         dist_threshold,
         dist_scale,
     ).eval()
-    onnx_filename = "paddy_v1.onnx"
+    onnx_filename = str(args.onnx_filename)
     onnx_path = args.output_dir / onnx_filename
     dummy = torch.zeros((1, 3, INPUT_SIZE, INPUT_SIZE), dtype=torch.float32)
     torch.onnx.export(
