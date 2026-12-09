@@ -1,8 +1,8 @@
 # LeafSentry Paddy v2 — Cross-Country Domain-Generalization & OOD Ablation
 
 - **Date:** 2026-12-09
-- **Control (v1 Production):** `leafsentry/paddy-mobilenet_v3_large` (`paddy_v1.onnx`, SHA-256 `a3388fddaedc…`, active in production)
-- **Candidate (v2 Domain-Gen):** `leafsentry/paddy-mobilenet_v3_large` (`paddy_v2.onnx`, SHA-256 `f7b354b5a6e7…`, staged — not auto-promoted)
+- **Control (v1 Baseline):** `leafsentry/paddy-mobilenet_v3_large` (`paddy_v1.onnx`, SHA-256 `a3388fddaedc…`, retained as atomic rollback backup)
+- **Active Production (v2 Domain-Gen):** `leafsentry/paddy-mobilenet_v3_large` (`paddy_v2.onnx`, SHA-256 `f7b354b5a6e7…`, promoted live on `https://leafsentry.syd.my.id` on 2026-12-09)
 - **Zero-Leakage Protocol:** Both models were trained, temperature-scaled, and Mahalanobis-calibrated **strictly** on the exact same pinned Tamil Nadu Paddy Doctor SHA-256 split (`train`/`val`/`test`, 6,654 images across 6 classes, `anthony2261/paddy-disease-classification@774edfc6`). The 210 external-domain images (160 Bangladesh Aman 2025 + 50 Tropical Chili) were **100% held-out test-only**.
 
 ## 1. Stage A Root-Cause Diagnosis of v1 (`a3388fdd`)
@@ -57,4 +57,4 @@ uv run --extra ml python scripts/train_export_paddy_onnx.py \
 
 1. **Massive safety win under real cross-country shift:** Without touching a single Bangladesh or Chili image during training or calibration, v2 cut accepted diagnostic errors on unseen Bangladesh rice by **66%** (`21.15% → 7.14%` risk, `92.86%` selective accuracy), raised unseen rice near-OOD rejection from `80.0% → 97.5%`, and reached **100.0% far-OOD rejection** on both Makerere Beans (`128/128`) and Tropical Chili (`50/50`).
 2. **Clear boundary of single-region augmentation:** Augmentation + class balancing broke `blast` collapse (`brown_spot → blast` dropped from `22/30` to `8/30`), yet raw `brown_spot` recall on Bangladesh only rose `6.67% → 16.67%` and cross-country coverage traded down `44.07% → 35.59%`. Raising cross-country recall **and** coverage simultaneously requires **multi-region training data (e.g., Indonesian/Southeast Asian paddy field photos)** — augmentation alone is a safety improver, not a substitute for local field data.
-3. **Production status:** Because v2 introduces an explicit operating-point trade-off (**higher cross-country safety & 100% OOD rejection** vs **-3.11 pp in-domain Tamil Nadu top-1 and -8.48 pp Bangladesh coverage**), `paddy_v1.onnx` (`a3388fdd`) remains active in production while `paddy_v2.onnx` (`f7b354b5`) is staged pending explicit operator promotion approval.
+3. **Production status:** Because v2 introduces an explicit operating-point trade-off (**higher cross-country safety & 100% OOD rejection** vs **-3.11 pp in-domain Tamil Nadu top-1 and -8.48 pp Bangladesh coverage**), promotion was gated on explicit operator approval and executed on 2026-12-09 (`paddy_v2.onnx`, revision `f7b354b5`, now active on `https://leafsentry.syd.my.id`), with an atomic backup of `paddy_v1.onnx` (`a3388fdd`) preserved on disk for instant rollback.
