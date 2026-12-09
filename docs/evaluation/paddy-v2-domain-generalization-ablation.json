@@ -1,0 +1,350 @@
+{
+  "v1_production": {
+    "gate_report": {
+      "adr": "ADR-0001",
+      "artifact": {
+        "model_id": "leafsentry/paddy-mobilenet_v3_large",
+        "revision": "paddy-v1-38d4e2ce23fc",
+        "labels": [
+          "bacterial_leaf_blight",
+          "blast",
+          "brown_spot",
+          "downy_mildew",
+          "normal",
+          "tungro"
+        ],
+        "onnx_filename": "paddy_v1.onnx",
+        "onnx_sha256": "a3388fddaedc97161d457a8a3f9c20b5787429e3c705da6e3540afda8ba7e5d0",
+        "input_size": 224,
+        "dataset_source": "huggingface:anthony2261/paddy-disease-classification@774edfc6bf92e9ca0ad29aeb5c1eccf4e9968182",
+        "ood_dataset_source": "huggingface:AI-Lab-Makerere/beans@27aa014ce09b193e1a6f58112d4a66e0eddb69c5/data/test.zip"
+      },
+      "gate_report": {
+        "passed": true,
+        "failed_gates": [],
+        "temperature": 0.92293,
+        "val_nll_before": 0.146216,
+        "val_nll_after": 0.145222,
+        "test_metrics_uncalibrated": {
+          "sample_count": 999,
+          "top1_accuracy": 0.968969,
+          "nll": 0.145382,
+          "brier": 0.05858,
+          "ece": 0.016176,
+          "coverage": 0.950951,
+          "accepted_accuracy": 0.981053,
+          "accepted_risk": 0.018947,
+          "abstained_count": 49
+        },
+        "test_metrics_calibrated": {
+          "sample_count": 999,
+          "top1_accuracy": 0.968969,
+          "nll": 0.145749,
+          "brier": 0.058078,
+          "ece": 0.01583,
+          "coverage": 0.958959,
+          "accepted_accuracy": 0.981211,
+          "accepted_risk": 0.018789,
+          "abstained_count": 41
+        },
+        "ood_sample_count": 128,
+        "ood_rejection_rate": 0.960938,
+        "parity_max_abs_diff": 1.958012580871582e-05,
+        "p95_latency_ms": 33.612,
+        "thresholds": {
+          "min_selective_accuracy": 0.95,
+          "min_ood_rejection_rate": 0.95,
+          "max_parity_abs_diff": 0.0001,
+          "max_p95_latency_ms": 400.0
+        },
+        "direct_onnx_t1": {
+          "test_metrics": {
+            "sample_count": 999,
+            "top1_accuracy": 0.968969,
+            "nll": 0.145382,
+            "brier": 0.05858,
+            "ece": 0.016176,
+            "coverage": 0.950951,
+            "accepted_accuracy": 0.981053,
+            "accepted_risk": 0.018947,
+            "abstained_count": 49
+          },
+          "ood_rejection_rate": 0.96875,
+          "median_latency_ms": 15.14,
+          "mahalanobis_threshold": 36.4299,
+          "mahalanobis_scale": 1.3769,
+          "baked_temperature": 0.639452
+        }
+      },
+      "per_class_heldout_test": {
+        "bacterial_leaf_blight": {
+          "n": 72,
+          "top1_ok": 69,
+          "acc_n": 69,
+          "acc_ok": 68
+        },
+        "blast": {
+          "n": 261,
+          "top1_ok": 254,
+          "acc_n": 251,
+          "acc_ok": 246
+        },
+        "brown_spot": {
+          "n": 145,
+          "top1_ok": 139,
+          "acc_n": 138,
+          "acc_ok": 133
+        },
+        "downy_mildew": {
+          "n": 93,
+          "top1_ok": 87,
+          "acc_n": 83,
+          "acc_ok": 79
+        },
+        "normal": {
+          "n": 265,
+          "top1_ok": 263,
+          "acc_n": 259,
+          "acc_ok": 258
+        },
+        "tungro": {
+          "n": 163,
+          "top1_ok": 156,
+          "acc_n": 150,
+          "acc_ok": 148
+        }
+      }
+    },
+    "external_210": {
+      "model_id": "leafsentry/paddy-mobilenet_v3_large",
+      "sha256_prefix": "a3388fddaedc",
+      "bangladesh_shared_120": {
+        "total": 120,
+        "quality_passed": 118,
+        "accepted": 52,
+        "coverage": 0.4407,
+        "selective_accuracy": 0.7885,
+        "raw_top1_accuracy": 0.5508,
+        "per_class": {
+          "bacterial_leaf_blight": {
+            "total": 30,
+            "quality_passed": 29,
+            "accepted": 12,
+            "correct": 9,
+            "selective_accuracy": 0.75,
+            "raw_top1_accuracy": 0.3448
+          },
+          "brown_spot": {
+            "total": 30,
+            "quality_passed": 30,
+            "accepted": 5,
+            "correct": 0,
+            "selective_accuracy": 0.0,
+            "raw_top1_accuracy": 0.0667
+          },
+          "normal": {
+            "total": 30,
+            "quality_passed": 30,
+            "accepted": 24,
+            "correct": 22,
+            "selective_accuracy": 0.9167,
+            "raw_top1_accuracy": 0.9
+          },
+          "blast": {
+            "total": 30,
+            "quality_passed": 29,
+            "accepted": 11,
+            "correct": 10,
+            "selective_accuracy": 0.9091,
+            "raw_top1_accuracy": 0.8966
+          }
+        },
+        "raw_confusion_matrix": {
+          "bacterial_leaf_blight": {
+            "blast": 11,
+            "tungro": 6,
+            "bacterial_leaf_blight": 10,
+            "brown_spot": 2
+          },
+          "brown_spot": {
+            "blast": 22,
+            "downy_mildew": 1,
+            "brown_spot": 2,
+            "tungro": 2,
+            "normal": 2,
+            "bacterial_leaf_blight": 1
+          },
+          "normal": {
+            "normal": 27,
+            "downy_mildew": 1,
+            "tungro": 2
+          },
+          "blast": {
+            "blast": 26,
+            "tungro": 1,
+            "brown_spot": 2
+          }
+        }
+      },
+      "bangladesh_near_ood_40": {
+        "total": 40,
+        "abstained": 32,
+        "rejection_rate": 0.8,
+        "per_class": {
+          "leaf_scald": {
+            "total": 20,
+            "abstained": 13,
+            "rejection_rate": 0.65
+          },
+          "narrow_brown_spot": {
+            "total": 20,
+            "abstained": 19,
+            "rejection_rate": 0.95
+          }
+        }
+      },
+      "chili_far_ood_50": {
+        "total": 50,
+        "abstained": 49,
+        "rejection_rate": 0.98
+      }
+    }
+  },
+  "v2_domain_generalization": {
+    "gate_report": {
+      "passed": true,
+      "failed_gates": [],
+      "temperature": 0.953977,
+      "val_nll_before": 0.242618,
+      "val_nll_after": 0.242096,
+      "test_metrics_uncalibrated": {
+        "sample_count": 999,
+        "top1_accuracy": 0.937938,
+        "nll": 0.224753,
+        "brier": 0.100405,
+        "ece": 0.020773,
+        "coverage": 0.902903,
+        "accepted_accuracy": 0.973392,
+        "accepted_risk": 0.026608,
+        "abstained_count": 97
+      },
+      "test_metrics_calibrated": {
+        "sample_count": 999,
+        "top1_accuracy": 0.937938,
+        "nll": 0.223546,
+        "brier": 0.100054,
+        "ece": 0.016327,
+        "coverage": 0.906907,
+        "accepted_accuracy": 0.971302,
+        "accepted_risk": 0.028698,
+        "abstained_count": 93
+      },
+      "ood_sample_count": 128,
+      "ood_rejection_rate": 1.0,
+      "parity_max_abs_diff": 1.0013580322265625e-05,
+      "p95_latency_ms": 15.653,
+      "thresholds": {
+        "min_selective_accuracy": 0.95,
+        "min_ood_rejection_rate": 0.95,
+        "max_parity_abs_diff": 0.0001,
+        "max_p95_latency_ms": 400.0
+      }
+    },
+    "external_210": {
+      "model_id": "leafsentry/paddy-mobilenet_v3_large",
+      "sha256_prefix": "f7b354b5a6e7",
+      "bangladesh_shared_120": {
+        "total": 120,
+        "quality_passed": 118,
+        "accepted": 42,
+        "coverage": 0.3559,
+        "selective_accuracy": 0.9286,
+        "raw_top1_accuracy": 0.5424,
+        "per_class": {
+          "bacterial_leaf_blight": {
+            "total": 30,
+            "quality_passed": 29,
+            "accepted": 10,
+            "correct": 8,
+            "selective_accuracy": 0.8,
+            "raw_top1_accuracy": 0.4483
+          },
+          "brown_spot": {
+            "total": 30,
+            "quality_passed": 30,
+            "accepted": 1,
+            "correct": 0,
+            "selective_accuracy": 0.0,
+            "raw_top1_accuracy": 0.1667
+          },
+          "normal": {
+            "total": 30,
+            "quality_passed": 30,
+            "accepted": 25,
+            "correct": 25,
+            "selective_accuracy": 1.0,
+            "raw_top1_accuracy": 0.9667
+          },
+          "blast": {
+            "total": 30,
+            "quality_passed": 29,
+            "accepted": 6,
+            "correct": 6,
+            "selective_accuracy": 1.0,
+            "raw_top1_accuracy": 0.5862
+          }
+        },
+        "raw_confusion_matrix": {
+          "bacterial_leaf_blight": {
+            "blast": 8,
+            "tungro": 3,
+            "bacterial_leaf_blight": 13,
+            "normal": 3,
+            "brown_spot": 1,
+            "downy_mildew": 1
+          },
+          "brown_spot": {
+            "tungro": 9,
+            "normal": 4,
+            "brown_spot": 5,
+            "blast": 8,
+            "bacterial_leaf_blight": 3,
+            "downy_mildew": 1
+          },
+          "normal": {
+            "normal": 29,
+            "downy_mildew": 1
+          },
+          "blast": {
+            "blast": 17,
+            "tungro": 9,
+            "brown_spot": 2,
+            "downy_mildew": 1
+          }
+        }
+      },
+      "bangladesh_near_ood_40": {
+        "total": 40,
+        "abstained": 39,
+        "rejection_rate": 0.975,
+        "per_class": {
+          "leaf_scald": {
+            "total": 20,
+            "abstained": 19,
+            "rejection_rate": 0.95
+          },
+          "narrow_brown_spot": {
+            "total": 20,
+            "abstained": 20,
+            "rejection_rate": 1.0
+          }
+        }
+      },
+      "chili_far_ood_50": {
+        "total": 50,
+        "abstained": 50,
+        "rejection_rate": 1.0
+      }
+    }
+  }
+}
