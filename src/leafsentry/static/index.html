@@ -249,7 +249,13 @@
 
             <div class="sub-block">
               <h3 data-i18n="batch_items_heading">Per-photo readouts</h3>
-              <div id="batch-items" class="batch-list"></div>
+              <div class="catalog-filters" id="batch-item-filters" role="group" aria-label="Filter batch leaves">
+              <button type="button" class="sample-chip active" data-batch-filter="all" data-i18n="batch_filter_all">All leaves</button>
+              <button type="button" class="sample-chip" data-batch-filter="accepted" data-i18n="decision_accepted">Accepted</button>
+              <button type="button" class="sample-chip" data-batch-filter="abstained" data-i18n="decision_abstained">Abstained</button>
+            </div>
+
+            <div id="batch-items" class="batch-list"></div>
             </div>
 
             <div class="report-actions" aria-label="Export batch report">
