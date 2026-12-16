@@ -159,7 +159,9 @@ const I18N = {
     zone_highland: "Highland",
     zone_oob: "Out of bounds",
     zone_oob_range: ">2,600 m / outside ID",
-    catalog_title: "Indonesian crop reference (8 profiles)",
+    catalog_title: "Indonesian crop reference",
+    catalog_profiles_unit: "profiles",
+    catalog_filter_all: "All crops",
     catalog_hint: "Elevation bands, seasons & drainage",
     catalog_triage_badge: "Visual triage ready",
     env_elev: "Elevation",
@@ -334,7 +336,9 @@ const I18N = {
     zone_highland: "Dataran tinggi",
     zone_oob: "Di luar jangkauan",
     zone_oob_range: ">2.600 m / di luar ID",
-    catalog_title: "Referensi tanaman Indonesia (8 profil)",
+    catalog_title: "Referensi tanaman Indonesia",
+    catalog_profiles_unit: "profil",
+    catalog_filter_all: "Semua tanaman",
     catalog_hint: "Rentang elevasi, musim & drainase",
     catalog_triage_badge: "Siap triase visual",
     env_elev: "Elevasi",
@@ -1831,14 +1835,33 @@ if (window.location.hash.startsWith("#suitability")) {
   }
 }
 const cropCatalogList = document.querySelector("#crop-catalog-list");
+const cropCatalogTitle = document.querySelector("#crop-catalog-title");
+const cropCatalogFilterButtons = document.querySelectorAll("[data-catalog-filter]");
 let suitabilityCropCatalog = [];
+let activeCatalogFilter = "all";
+
+function matchesCatalogFilter(crop) {
+  if (activeCatalogFilter === "all") return true;
+  if (activeCatalogFilter === "triage") return Boolean(crop.leafsentry_triage_supported);
+  const minM = Number(crop.optimal_elevation_min_m || 0);
+  const maxM = Number(crop.optimal_elevation_max_m || 0);
+  if (activeCatalogFilter === "lowland") return minM <= 400;
+  if (activeCatalogFilter === "midland") return minM <= 900 && maxM >= 400;
+  if (activeCatalogFilter === "highland") return maxM >= 900;
+  return true;
+}
 
 function renderCropCatalog() {
   if (!cropCatalogList) return;
+  if (cropCatalogTitle) {
+    cropCatalogTitle.textContent = suitabilityCropCatalog.length
+      ? `${t("catalog_title")} (${suitabilityCropCatalog.length} ${t("catalog_profiles_unit")})`
+      : t("catalog_title");
+  }
   clearChildren(cropCatalogList);
   if (!suitabilityCropCatalog.length) return;
   const fieldMap = FIELD_LABELS[currentLang] || FIELD_LABELS.en;
-  suitabilityCropCatalog.forEach((crop) => {
+  suitabilityCropCatalog.filter(matchesCatalogFilter).forEach((crop) => {
     const card = document.createElement("div");
     card.className = "catalog-card";
 
@@ -1887,6 +1910,14 @@ async function loadSuitabilityCatalog() {
     // Catalog stays silently empty on transient network errors.
   }
 }
+
+cropCatalogFilterButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeCatalogFilter = btn.dataset.catalogFilter || "all";
+    cropCatalogFilterButtons.forEach((b) => b.classList.toggle("active", b === btn));
+    renderCropCatalog();
+  });
+});
 
 applyLanguage(currentLang, false);
 renderHistoryPanel();
