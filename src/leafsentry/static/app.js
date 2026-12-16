@@ -90,6 +90,7 @@ const I18N = {
     btn_link_copied: "Link copied",
     history_mode_single: "Single leaf",
     history_mode_batch: "Plot batch",
+    history_mode_suitability: "Site screening",
     sample_paddy_blast: "Rice blast leaf",
     sample_paddy_healthy: "Healthy paddy leaf",
     sample_paddy_ood: "Wrong plant · Bean (OOD)",
@@ -267,6 +268,7 @@ const I18N = {
     btn_link_copied: "Tautan disalin",
     history_mode_single: "Foto tunggal",
     history_mode_batch: "Batch petak",
+    history_mode_suitability: "Skrining lahan",
     sample_paddy_blast: "Daun blas padi",
     sample_paddy_healthy: "Daun padi sehat",
     sample_paddy_ood: "Salah tanaman · Buncis (uji tolak)",
@@ -1387,6 +1389,19 @@ function renderSuitability(payload, shouldFocus = true) {
   suitEmpty.hidden = true;
   suitResult.hidden = false;
   if (shouldFocus) {
+    const topRec = accepted && Array.isArray(payload.recommendations) && payload.recommendations.length
+      ? payload.recommendations[0]
+      : null;
+    recordHistoryEntry({
+      ts: new Date().toISOString(),
+      mode: "suitability",
+      crop: topRec ? `${topRec.local_name}` : (payload.agro_zone || "site"),
+      decision: payload.decision,
+      label: topRec ? `${topRec.local_name} (${Math.round(topRec.score * 100)}%)` : "",
+      confidence: topRec ? topRec.score : null,
+      count: 1,
+      note: `${suitLat.value},${suitLon.value} · ${env.elevation_m ?? "?"}m`,
+    });
     suitResult.focus({ preventScroll: true });
     scrollOutputIntoViewOnMobile(suitResult);
   }
@@ -1621,9 +1636,18 @@ function renderHistoryPanel() {
     const heading = document.createElement("strong");
     const modeText = entry.mode === "batch"
       ? `${t("history_mode_batch")} (${entry.count || 0})`
-      : t("history_mode_single");
-    const outcomeText = entry.label ? diseaseLabel(entry.label) : t("needs_review");
-    heading.textContent = `${modeText} · ${cropDisplayName(entry.crop || "bean")} · ${outcomeText}`;
+      : entry.mode === "suitability"
+        ? t("history_mode_suitability")
+        : t("history_mode_single");
+    const outcomeText = entry.mode === "suitability"
+      ? (entry.label || t("suit_oob"))
+      : (entry.label ? diseaseLabel(entry.label) : t("needs_review"));
+    const subjectText = entry.mode === "suitability"
+      ? (entry.crop || "")
+      : cropDisplayName(entry.crop || "bean");
+    heading.textContent = entry.mode === "suitability"
+      ? `${modeText} · ${outcomeText}`
+      : `${modeText} · ${subjectText} · ${outcomeText}`;
 
     const detail = document.createElement("span");
     const timeStr = entry.ts ? entry.ts.replace("T", " ").slice(0, 16) + " UTC" : "";
@@ -1919,8 +1943,51 @@ cropCatalogFilterButtons.forEach((btn) => {
   });
 });
 
+const suitCurlSnippet = document.querySelector("#suit-curl-snippet");
+const copySuitCurlButton = document.querySelector("#copy-suit-curl");
+
+function buildSuitabilityPayload() {
+  const body = {
+    latitude: Number(suitLat.value),
+    longitude: Number(suitLon.value),
+    auto_lookup: Boolean(suitAuto.checked),
+    soil_drainage: suitDrainage.value,
+    water_access: suitWater.value,
+  };
+  if (suitElev.value.trim() !== "") body.elevation_m = Number(suitElev.value);
+  if (suitSeason.value) body.season = suitSeason.value;
+  return body;
+}
+
+function updateSuitabilityCurlSnippet() {
+  if (!suitCurlSnippet) return;
+  const origin = window.location.origin.startsWith("http")
+    ? window.location.origin
+    : "https://leafsentry.syd.my.id";
+  const payload = JSON.stringify(buildSuitabilityPayload());
+  suitCurlSnippet.textContent = `curl -s -X POST ${origin}/v1/suitability -H 'Content-Type: application/json' -d '${payload}'`;
+}
+
+[suitLat, suitLon, suitDrainage, suitWater, suitAuto, suitElev, suitSeason].forEach((el) => {
+  if (el) el.addEventListener("change", updateSuitabilityCurlSnippet);
+});
+if (copySuitCurlButton && suitCurlSnippet) {
+  copySuitCurlButton.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(suitCurlSnippet.textContent || "");
+      copySuitCurlButton.textContent = t("btn_copied");
+      window.setTimeout(() => {
+        copySuitCurlButton.textContent = t("btn_copy_curl");
+      }, 1500);
+    } catch (_error) {
+      // Ignore clipboard permission denial.
+    }
+  });
+}
+
 applyLanguage(currentLang, false);
 renderHistoryPanel();
+updateSuitabilityCurlSnippet();
 loadCropRegistry();
 loadSuitabilityCatalog();
 checkReadiness();

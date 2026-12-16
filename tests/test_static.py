@@ -85,3 +85,5 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert "/v1/suitability/crops" in javascript
     assert "data-catalog-filter" in html
     assert "matchesCatalogFilter" in javascript
+    assert 'id="suit-curl-snippet"' in html
+    assert "updateSuitabilityCurlSnippet" in javascript
