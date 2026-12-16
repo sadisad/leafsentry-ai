@@ -132,6 +132,11 @@ const I18N = {
     preset_garut: "Garut · Midland",
     preset_karawang: "Karawang · Lowland",
     preset_dieng: "Dieng · High-altitude",
+    btn_use_gps: "Use my GPS",
+    gps_locating: "Detecting GPS coordinates...",
+    gps_ready: "Coordinates filled from device GPS.",
+    gps_unsupported: "Browser geolocation is not available on this device.",
+    gps_denied: "Could not read GPS location. Enter coordinates manually or choose a preset.",
     field_lat: "Latitude",
     field_lon: "Longitude",
     field_drainage: "Soil drainage",
@@ -310,6 +315,11 @@ const I18N = {
     preset_garut: "Garut · Dataran menengah",
     preset_karawang: "Karawang · Dataran rendah",
     preset_dieng: "Dieng · Pegunungan",
+    btn_use_gps: "Gunakan GPS saya",
+    gps_locating: "Mendeteksi koordinat GPS...",
+    gps_ready: "Koordinat diisi otomatis dari GPS perangkat.",
+    gps_unsupported: "Geolokasi browser tidak tersedia di perangkat ini.",
+    gps_denied: "Gagal membaca lokasi GPS. Isi koordinat manual atau pilih lokasi contoh.",
     field_lat: "Lintang (Latitude)",
     field_lon: "Bujur (Longitude)",
     field_drainage: "Drainase tanah",
@@ -1945,6 +1955,7 @@ cropCatalogFilterButtons.forEach((btn) => {
 
 const suitCurlSnippet = document.querySelector("#suit-curl-snippet");
 const copySuitCurlButton = document.querySelector("#copy-suit-curl");
+const suitGpsButton = document.querySelector("#btn-suit-gps");
 
 function buildSuitabilityPayload() {
   const body = {
@@ -1969,8 +1980,40 @@ function updateSuitabilityCurlSnippet() {
 }
 
 [suitLat, suitLon, suitDrainage, suitWater, suitAuto, suitElev, suitSeason].forEach((el) => {
-  if (el) el.addEventListener("change", updateSuitabilityCurlSnippet);
+  if (!el) return;
+  el.addEventListener("change", updateSuitabilityCurlSnippet);
+  el.addEventListener("input", updateSuitabilityCurlSnippet);
 });
+document.querySelectorAll(".preset-chip[data-lat]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    window.setTimeout(updateSuitabilityCurlSnippet, 0);
+  });
+});
+if (suitGpsButton) {
+  suitGpsButton.addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      if (suitMessage) suitMessage.textContent = t("gps_unsupported");
+      return;
+    }
+    if (suitMessage) suitMessage.textContent = t("gps_locating");
+    suitGpsButton.disabled = true;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        suitGpsButton.disabled = false;
+        suitLat.value = pos.coords.latitude.toFixed(4);
+        suitLon.value = pos.coords.longitude.toFixed(4);
+        if (suitElev) suitElev.value = "";
+        updateSuitabilityCurlSnippet();
+        if (suitMessage) suitMessage.textContent = t("gps_ready");
+      },
+      () => {
+        suitGpsButton.disabled = false;
+        if (suitMessage) suitMessage.textContent = t("gps_denied");
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+    );
+  });
+}
 if (copySuitCurlButton && suitCurlSnippet) {
   copySuitCurlButton.addEventListener("click", async () => {
     try {
