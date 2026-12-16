@@ -159,6 +159,9 @@ const I18N = {
     zone_highland: "Highland",
     zone_oob: "Out of bounds",
     zone_oob_range: ">2,600 m / outside ID",
+    catalog_title: "Indonesian crop reference (8 profiles)",
+    catalog_hint: "Elevation bands, seasons & drainage",
+    catalog_triage_badge: "Visual triage ready",
     env_elev: "Elevation",
     env_rain: "14-day rainfall",
     env_season: "Season",
@@ -329,8 +332,11 @@ const I18N = {
     zone_lowland: "Dataran rendah",
     zone_midland: "Dataran menengah",
     zone_highland: "Dataran tinggi",
-    zone_oob: "Luar cakupan",
-    zone_oob_range: ">2.600 m / luar ID",
+    zone_oob: "Di luar jangkauan",
+    zone_oob_range: ">2.600 m / di luar ID",
+    catalog_title: "Referensi tanaman Indonesia (8 profil)",
+    catalog_hint: "Rentang elevasi, musim & drainase",
+    catalog_triage_badge: "Siap triase visual",
     env_elev: "Elevasi",
     env_rain: "Hujan 14 hari",
     env_season: "Musim",
@@ -631,6 +637,7 @@ function applyLanguage(lang, persist = true) {
     renderBatchResult(lastBatchPayload, false);
   }
   renderHistoryPanel();
+  renderCropCatalog();
   if (lastSuitabilityPayload && !suitResult.hidden) {
     renderSuitability(lastSuitabilityPayload, false);
   }
@@ -1823,9 +1830,68 @@ if (window.location.hash.startsWith("#suitability")) {
     }
   }
 }
+const cropCatalogList = document.querySelector("#crop-catalog-list");
+let suitabilityCropCatalog = [];
+
+function renderCropCatalog() {
+  if (!cropCatalogList) return;
+  clearChildren(cropCatalogList);
+  if (!suitabilityCropCatalog.length) return;
+  const fieldMap = FIELD_LABELS[currentLang] || FIELD_LABELS.en;
+  suitabilityCropCatalog.forEach((crop) => {
+    const card = document.createElement("div");
+    card.className = "catalog-card";
+
+    const top = document.createElement("div");
+    top.className = "catalog-card-head";
+    const nameEl = document.createElement("strong");
+    nameEl.textContent = `${crop.local_name} (${crop.english_name})`;
+    top.appendChild(nameEl);
+    if (crop.leafsentry_triage_supported) {
+      const badge = document.createElement("span");
+      badge.className = "badge badge-ok";
+      badge.textContent = t("catalog_triage_badge");
+      top.appendChild(badge);
+    }
+
+    const elevEl = document.createElement("div");
+    elevEl.className = "catalog-meta";
+    const minM = Number(crop.optimal_elevation_min_m).toLocaleString(currentLang === "id" ? "id-ID" : "en-US");
+    const maxM = Number(crop.optimal_elevation_max_m).toLocaleString(currentLang === "id" ? "id-ID" : "en-US");
+    elevEl.textContent = `${t("env_elev")}: ${minM}–${maxM} m`;
+
+    const seasonNames = (crop.preferred_seasons || []).map((s) =>
+      currentLang === "id" ? SEASON_LABELS_ID[s] || titleCase(s) : titleCase(s)
+    );
+    const drainNames = (crop.preferred_drainage || []).map((d) => fieldMap[d] || titleCase(d));
+    const prefEl = document.createElement("div");
+    prefEl.className = "catalog-meta";
+    prefEl.textContent = `${seasonNames.join(", ")} · ${drainNames.join(", ")}`;
+
+    card.append(top, elevEl, prefEl);
+    cropCatalogList.appendChild(card);
+  });
+}
+
+async function loadSuitabilityCatalog() {
+  if (!cropCatalogList) return;
+  try {
+    const response = await fetch("/v1/suitability/crops", { headers: { Accept: "application/json" } });
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (Array.isArray(payload.crops)) {
+      suitabilityCropCatalog = payload.crops;
+      renderCropCatalog();
+    }
+  } catch (_error) {
+    // Catalog stays silently empty on transient network errors.
+  }
+}
+
 applyLanguage(currentLang, false);
 renderHistoryPanel();
 loadCropRegistry();
+loadSuitabilityCatalog();
 checkReadiness();
 if (autoRunSuitabilityFromUrl) {
   runSuitability();
