@@ -46,6 +46,32 @@ uv run python scripts/evaluate_field_set.py \
   --output docs/evaluation/indonesia-paddy-field-report.json
 ```
 
+For offline local ONNX evaluation with SHA-256 zero-leakage verification against a training `split_manifest.json`:
+
+```bash
+uv run --extra ml python scripts/evaluate_field_set.py \
+  --crop paddy \
+  --onnx-manifest /path/to/paddy-artifact/manifest.json \
+  --train-split-manifest /path/to/split_manifest.json \
+  --in-dist-dir /path/to/field-validation-id/in_distribution \
+  --ood-dir /path/to/field-validation-id/ood_indonesia \
+  --output docs/evaluation/indonesia-paddy-field-report.json
+```
+
+## Calibration-split domain-shift retuning (zero-leakage)
+
+When real Indonesian field photos are collected and threshold/temperature retuning is needed under Rule 4, use `scripts/calibrate_field_shift.py`. It enforces the dataset manifest audit (minimum counts, SHA-256 deduplication, train-split leakage check, farmer GPS-EXIF detection), performs a deterministic stratified calibration vs untouched held-out test split, fits scalar temperature and `(min_confidence, min_margin)` strictly on the calibration subset, and exits non-zero (`2`) unless every held-out gate passes:
+
+```bash
+uv run --extra ml python scripts/calibrate_field_shift.py \
+  --crop paddy \
+  --onnx-manifest /path/to/paddy-artifact/manifest.json \
+  --train-split-manifest /path/to/split_manifest.json \
+  --in-dist-dir /path/to/field-validation-id/in_distribution \
+  --ood-dir /path/to/field-validation-id/ood_indonesia \
+  --output docs/evaluation/indonesia-paddy-calibration-report.json
+```
+
 ## Indonesian field readiness gates
 
 A model revision may only be labeled **Indonesian field-audited** if it passes all four gates on the held-out Indonesian set:

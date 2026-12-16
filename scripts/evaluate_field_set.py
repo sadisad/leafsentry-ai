@@ -236,12 +236,100 @@ def evaluate_field_records(
     }
 
 
+def build_local_onnx_predictor(
+    onnx_manifest_path: Path,
+    *,
+    min_confidence: float = 0.75,
+    min_margin: float = 0.20,
+    temperature: float = 1.0,
+) -> Callable[[Path], dict[str, Any]]:
+    """Return an offline local ONNX predictor callable matching POST /v1/predictions shape."""
+    import time
+
+    from leafsentry.backends.onnx_classifier import OnnxArtifactManifest, OnnxImageClassifier
+    from leafsentry.config import Settings
+    from leafsentry.errors import ImageInputError
+    from leafsentry.image_guard import inspect_image
+    from leafsentry.prediction import SelectionPolicy, select_prediction
+
+    manifest = OnnxArtifactManifest.from_file(onnx_manifest_path)
+    classifier = OnnxImageClassifier(manifest=manifest, artifact_dir=onnx_manifest_path.parent)
+    policy = SelectionPolicy(
+        min_confidence=min_confidence,
+        min_margin=min_margin,
+        temperature=temperature,
+    )
+    settings = Settings()
+    ext_to_media = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }
+
+    def _predict(image_path: Path) -> dict[str, Any]:
+        started = time.perf_counter()
+        media_type = ext_to_media.get(image_path.suffix.lower(), "application/octet-stream")
+        try:
+            inspected = inspect_image(
+                image_path.read_bytes(), media_type=media_type, settings=settings
+            )
+        except ImageInputError as exc:
+            return {
+                "decision": "abstained",
+                "prediction": None,
+                "confidence": None,
+                "margin": None,
+                "latency_ms": round((time.perf_counter() - started) * 1000.0, 2),
+                "quality": {"passed": False, "findings": [exc.code]},
+                "abstention_reasons": ["quality_gate_failed"],
+            }
+        if not inspected.report.passed:
+            return {
+                "decision": "abstained",
+                "prediction": None,
+                "confidence": None,
+                "margin": None,
+                "latency_ms": round((time.perf_counter() - started) * 1000.0, 2),
+                "quality": {
+                    "passed": False,
+                    "findings": list(inspected.report.findings),
+                },
+                "abstention_reasons": ["quality_gate_failed"],
+            }
+        raw = classifier.predict(inspected.image)
+        outcome = select_prediction(raw, policy=policy)
+        return {
+            "decision": str(outcome.decision.value),
+            "prediction": outcome.prediction,
+            "confidence": outcome.confidence,
+            "margin": outcome.margin,
+            "latency_ms": round((time.perf_counter() - started) * 1000.0, 2),
+            "quality": {"passed": True, "findings": []},
+            "abstention_reasons": list(outcome.abstention_reasons),
+        }
+
+    return _predict
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate LeafSentry on an Indonesian field set.")
     parser.add_argument("--crop", choices=("bean", "paddy"), default="paddy")
     parser.add_argument("--in-dist-dir", type=Path, required=True)
     parser.add_argument("--ood-dir", type=Path, default=None)
     parser.add_argument("--api-url", default="https://leafsentry.syd.my.id")
+    parser.add_argument(
+        "--onnx-manifest",
+        type=Path,
+        default=None,
+        help="Optional local ONNX artifact manifest for offline in-process evaluation",
+    )
+    parser.add_argument(
+        "--train-split-manifest",
+        type=Path,
+        default=None,
+        help="Optional training split_manifest.json for SHA-256 zero-leakage verification",
+    )
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--timeout", type=float, default=30.0)
     args = parser.parse_args()
@@ -249,12 +337,47 @@ def main() -> int:
     in_dist_records = discover_labeled_images(args.in_dist_dir)
     ood_paths = discover_ood_images(args.ood_dir)
 
+    if args.onnx_manifest is not None:
+        predict_fn = build_local_onnx_predictor(args.onnx_manifest)
+    else:
+
+        def predict_fn(path: Path) -> dict[str, Any]:
+            return post_prediction(args.api_url, args.crop, path, timeout_s=args.timeout)
+
     report = evaluate_field_records(
         crop=args.crop,
         in_dist_records=in_dist_records,
         ood_paths=ood_paths,
-        predict_fn=lambda p: post_prediction(args.api_url, args.crop, p, timeout_s=args.timeout),
+        predict_fn=predict_fn,
     )
+
+    if args.train_split_manifest is not None or args.onnx_manifest is not None:
+        from leafsentry.backends.onnx_classifier import OnnxArtifactManifest
+        from leafsentry.field_calibration import (
+            audit_field_dataset,
+            extract_manifest_sha256_digests,
+        )
+
+        expected_labels = (
+            OnnxArtifactManifest.from_file(args.onnx_manifest).labels
+            if args.onnx_manifest is not None
+            else tuple(sorted({lbl for lbl, _ in in_dist_records}))
+        )
+        train_hashes = (
+            extract_manifest_sha256_digests(args.train_split_manifest)
+            if args.train_split_manifest is not None
+            else None
+        )
+        audit = audit_field_dataset(
+            crop=args.crop,
+            in_dist_records=in_dist_records,
+            ood_paths=ood_paths,
+            expected_labels=expected_labels,
+            train_split_hashes=train_hashes,
+        )
+        report["manifest_audit"] = audit.to_dict()
+        report["gates"]["protocol_manifest_compliant"] = audit.protocol_compliant
+        report["all_gates_passed"] = all(report["gates"].values())
 
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
