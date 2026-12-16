@@ -26,6 +26,10 @@
       <p>Send a multipart field named <code>file</code> containing JPEG, PNG, or WebP (max 5 MiB) and an optional query parameter <code>?crop=bean|paddy</code> (default <code>bean</code>). Unconfigured crops fail closed with HTTP 503 (<code>crop_model_unavailable</code>); unknown crops return HTTP 422 (<code>unsupported_crop</code>).</p>
       <pre>curl --fail-with-body -F 'file=@leaf.jpg;type=image/jpeg' https://leafsentry.syd.my.id/v1/predictions</pre>
 
+      <h2>POST /v1/predictions/batch</h2>
+      <p>Send 1 to 10 multipart fields named <code>files</code> (max 5 MiB each) with optional <code>?crop=bean|paddy</code>. Runs quality and calibration gates per photo and returns both per-image readouts and an aggregated plot-level summary (<code>accepted_count</code>, <code>abstained_count</code>, <code>label_counts</code>, <code>plot_signal</code>).</p>
+      <pre>curl --fail-with-body -F 'files=@leaf1.jpg' -F 'files=@leaf2.jpg' 'https://leafsentry.syd.my.id/v1/predictions/batch?crop=paddy'</pre>
+
       <h2>GET /v1/predictions/crops</h2>
       <p>Returns visual triage crop readiness (<code>ready</code>, <code>not_ready</code>, or <code>unconfigured</code>), pinned model identity, class taxonomy, and scope boundaries.</p>
 

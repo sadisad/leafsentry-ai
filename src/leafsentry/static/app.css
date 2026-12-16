@@ -1792,3 +1792,49 @@ noscript {
     transition-duration: 0.01ms !important;
   }
 }
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.report-actions .btn-secondary {
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.report-actions .btn-secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media print {
+  .appbar,
+  .pane-input,
+  .report-actions,
+  .footer,
+  .mode-tabs {
+    display: none !important;
+  }
+
+  .split-bench {
+    display: block !important;
+  }
+
+  .pane-output {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

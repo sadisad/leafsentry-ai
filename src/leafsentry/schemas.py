@@ -192,3 +192,39 @@ class TriageCropStatus(StrictModel):
 class TriageCropCatalogResponse(StrictModel):
     schema_version: Literal["1.0"] = "1.0"
     crops: list[TriageCropStatus]
+
+
+PlotSignal = Literal[
+    "healthy_consensus",
+    "symptomatic_detected",
+    "mixed_or_inconclusive",
+    "insufficient_evidence",
+]
+
+
+class BatchPredictionItem(StrictModel):
+    index: int = Field(ge=0)
+    filename: str
+    result: PredictionResponse
+
+
+class BatchPlotSummary(StrictModel):
+    total_images: int = Field(ge=1)
+    accepted_count: int = Field(ge=0)
+    abstained_count: int = Field(ge=0)
+    healthy_count: int = Field(ge=0)
+    symptomatic_count: int = Field(ge=0)
+    abstention_rate: float = Field(ge=0.0, le=1.0)
+    label_counts: dict[str, int] = Field(default_factory=dict)
+    dominant_label: str | None = None
+    plot_signal: PlotSignal
+
+
+class BatchPredictionResponse(StrictModel):
+    schema_version: Literal["1.0"] = "1.0"
+    request_id: str
+    crop: TriageCropId = "bean"
+    summary: BatchPlotSummary
+    items: list[BatchPredictionItem]
+    total_latency_ms: float = Field(ge=0.0)
+    disclaimer: str = "Educational decision-support demo; this is not a field-validated diagnosis."

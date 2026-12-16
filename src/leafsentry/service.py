@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
 from leafsentry.config import Settings
-from leafsentry.errors import CropModelUnavailableError, UnsupportedCropError
+from leafsentry.errors import CropModelUnavailableError, LeafSentryError, UnsupportedCropError
 from leafsentry.image_guard import inspect_image
 from leafsentry.prediction import Predictor, SelectionPolicy, select_prediction
 from leafsentry.schemas import (
+    BatchPlotSummary,
+    BatchPredictionItem,
+    BatchPredictionResponse,
     Decision,
     ModelIdentity,
+    PlotSignal,
     PolicySnapshot,
     PredictionResponse,
     TriageCropId,
@@ -21,6 +26,8 @@ from leafsentry.schemas import (
 )
 
 SUPPORTED_TRIAGE_CROPS: tuple[TriageCropId, ...] = ("bean", "paddy")
+HEALTHY_LABELS: frozenset[str] = frozenset({"healthy", "normal"})
+MAX_BATCH_IMAGES = 10
 
 _DEFAULT_CROP_METADATA: dict[TriageCropId, tuple[str, str, tuple[str, ...], str]] = {
     "bean": (
@@ -202,3 +209,82 @@ class LeafSentryService:
             policy=policy,
             latency_ms=(time.perf_counter() - started) * 1_000.0,
         )
+
+    def predict_batch(
+        self,
+        items: Sequence[tuple[str, bytes, str]],
+        *,
+        request_id: str,
+        crop: str = "bean",
+    ) -> BatchPredictionResponse:
+        if not items or len(items) > MAX_BATCH_IMAGES:
+            raise LeafSentryError(
+                "invalid_batch_size",
+                f"Batch requests must include between 1 and {MAX_BATCH_IMAGES} images.",
+                status_code=422,
+            )
+        crop_id, _binding = self._resolve_crop(crop)
+        started = time.perf_counter()
+        results: list[BatchPredictionItem] = []
+        for idx, (filename, data, media_type) in enumerate(items):
+            item_response = self.predict(
+                data,
+                media_type=media_type,
+                request_id=f"{request_id}:{idx}",
+                crop=crop_id,
+            )
+            results.append(
+                BatchPredictionItem(
+                    index=idx,
+                    filename=filename or f"image-{idx + 1}",
+                    result=item_response,
+                )
+            )
+        summary = summarize_batch_predictions(results)
+        return BatchPredictionResponse(
+            request_id=request_id,
+            crop=crop_id,
+            summary=summary,
+            items=results,
+            total_latency_ms=(time.perf_counter() - started) * 1_000.0,
+        )
+
+
+def summarize_batch_predictions(items: Sequence[BatchPredictionItem]) -> BatchPlotSummary:
+    total = len(items)
+    accepted_labels: list[str] = []
+    abstained = 0
+    for item in items:
+        if item.result.decision is Decision.ACCEPTED and item.result.prediction is not None:
+            accepted_labels.append(item.result.prediction)
+        else:
+            abstained += 1
+
+    accepted = len(accepted_labels)
+    counts = Counter(accepted_labels)
+    sorted_counts = dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+    healthy = sum(count for label, count in counts.items() if label in HEALTHY_LABELS)
+    symptomatic = accepted - healthy
+    dominant_label = next(iter(sorted_counts), None)
+
+    plot_signal: PlotSignal
+    if accepted == 0:
+        plot_signal = "insufficient_evidence"
+    elif symptomatic == 0:
+        plot_signal = "healthy_consensus"
+    elif symptomatic >= healthy:
+        plot_signal = "symptomatic_detected"
+    else:
+        plot_signal = "mixed_or_inconclusive"
+
+    return BatchPlotSummary(
+        total_images=total,
+        accepted_count=accepted,
+        abstained_count=abstained,
+        healthy_count=healthy,
+        symptomatic_count=symptomatic,
+        abstention_rate=round(abstained / total, 4),
+        label_counts=sorted_counts,
+        dominant_label=dominant_label,
+        plot_signal=plot_signal,
+    )
