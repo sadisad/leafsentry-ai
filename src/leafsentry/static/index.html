@@ -92,15 +92,15 @@
 
           <form id="upload-form" novalidate>
             <label class="drop-zone" id="drop-zone" for="file-input">
-              <input id="file-input" name="file" type="file" accept="image/jpeg,image/png,image/webp" required>
+              <input id="file-input" name="file" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
               <svg class="upload-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="17 8 12 3 7 8"/>
                 <line x1="12" y1="3" x2="12" y2="15"/>
               </svg>
               <span class="drop-text">
-                <span class="drop-title" data-i18n="drop_title">Choose or drop a leaf photo</span>
-                <span class="drop-help" data-i18n="drop_help">JPEG, PNG, or WebP up to 5 MB · min 96&nbsp;×&nbsp;96&nbsp;px</span>
+                <span class="drop-title" data-i18n="drop_title">Choose or drop 1–10 leaf photos</span>
+                <span class="drop-help" data-i18n="drop_help">JPEG, PNG, or WebP up to 5 MB each · min 96&nbsp;×&nbsp;96&nbsp;px</span>
               </span>
             </label>
             <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
@@ -133,9 +133,11 @@
               <button type="button" class="sample-chip" data-crop="bean" data-i18n="sample_bean_clear" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="accepted-angular-leaf-spot.jpg">Clear diseased leaf</button>
               <button type="button" class="sample-chip" data-crop="bean" data-i18n="sample_bean_ambig" data-sample="/static/samples/abstained-ambiguous-leaf.jpg" data-filename="abstained-ambiguous-leaf.jpg">Ambiguous leaf</button>
               <button type="button" class="sample-chip" data-crop="bean" data-i18n="sample_bean_dark" data-sample="/static/samples/abstained-underexposed.jpg" data-filename="abstained-underexposed.jpg">Underexposed photo</button>
+              <button type="button" class="sample-chip batch-sample-chip" data-crop="bean" data-batch-sample="bean" data-i18n="sample_batch_plot">Plot batch (3 leaves)</button>
               <button type="button" class="sample-chip" data-crop="paddy" data-i18n="sample_paddy_blast" data-sample="/static/samples/paddy-blast.jpg" data-filename="paddy-blast.jpg" hidden>Rice blast leaf</button>
               <button type="button" class="sample-chip" data-crop="paddy" data-i18n="sample_paddy_healthy" data-sample="/static/samples/paddy-healthy.jpg" data-filename="paddy-healthy.jpg" hidden>Healthy paddy leaf</button>
               <button type="button" class="sample-chip" data-crop="paddy" data-i18n="sample_paddy_ood" data-sample="/static/samples/accepted-angular-leaf-spot.jpg" data-filename="ood-bean-on-paddy.jpg" hidden>Wrong plant · Bean (OOD)</button>
+              <button type="button" class="sample-chip batch-sample-chip" data-crop="paddy" data-batch-sample="paddy" data-i18n="sample_batch_plot" hidden>Plot batch (3 leaves)</button>
             </div>
           </div>
 
@@ -224,6 +226,35 @@
             <div class="report-actions" aria-label="Export inspection report">
               <button type="button" class="btn-secondary" id="export-triage-json" data-i18n="btn_export_json">Export JSON</button>
               <button type="button" class="btn-secondary" id="print-triage-report" data-i18n="btn_print_report">Print report</button>
+            </div>
+          </section>
+
+          <section class="result" id="batch-result" aria-labelledby="batch-result-title" tabindex="-1" hidden>
+            <div class="pane-head">
+              <h2 id="batch-result-title" data-i18n="batch_readout_title">Plot scouting readout</h2>
+              <span class="badge" id="batch-signal-badge"></span>
+            </div>
+
+            <div class="decision-summary">
+              <p class="result-label" id="batch-dominant-label"></p>
+              <p class="result-reason" id="batch-summary-copy"></p>
+            </div>
+
+            <div class="metric-row" aria-label="Plot summary metrics">
+              <div><span data-i18n="batch_total">Photos</span><strong id="batch-total-val">—</strong></div>
+              <div><span data-i18n="batch_accepted">Accepted</span><strong id="batch-accepted-val">—</strong></div>
+              <div><span data-i18n="batch_abstained">Abstained</span><strong id="batch-abstained-val">—</strong></div>
+              <div><span data-i18n="batch_symptomatic">Symptomatic</span><strong id="batch-symptomatic-val">—</strong></div>
+            </div>
+
+            <div class="sub-block">
+              <h3 data-i18n="batch_items_heading">Per-photo readouts</h3>
+              <div id="batch-items" class="batch-list"></div>
+            </div>
+
+            <div class="report-actions" aria-label="Export batch report">
+              <button type="button" class="btn-secondary" id="export-batch-json" data-i18n="btn_export_json">Export JSON</button>
+              <button type="button" class="btn-secondary" id="print-batch-report" data-i18n="btn_print_report">Print report</button>
             </div>
           </section>
         </div>

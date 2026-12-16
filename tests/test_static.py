@@ -68,3 +68,7 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert 'id="print-suit-report"' in html
     assert "@media print" in css
     assert "downloadJsonReport" in javascript
+    assert 'id="batch-result"' in html
+    assert "multiple" in html
+    assert "/v1/predictions/batch" in javascript
+    assert "renderBatchResult" in javascript
