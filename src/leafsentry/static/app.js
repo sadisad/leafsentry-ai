@@ -76,6 +76,7 @@ const I18N = {
     batch_total: "Photos",
     batch_accepted: "Accepted",
     batch_abstained: "Abstained",
+    batch_filter_all: "All leaves",
     batch_symptomatic: "Symptomatic",
     batch_items_heading: "Per-photo readouts",
     batch_max_limit: "Maximum 10 photos per batch — using the first 10 selected files.",
@@ -259,7 +260,8 @@ const I18N = {
     batch_readout_title: "Ringkasan pantauan petak",
     batch_total: "Jumlah foto",
     batch_accepted: "Diterima",
-    batch_abstained: "Abstain",
+    batch_abstained: "Ditahan",
+    batch_filter_all: "Semua daun",
     batch_symptomatic: "Bergejala",
     batch_items_heading: "Hasil per foto",
     batch_max_limit: "Maksimal 10 foto per batch — memproses 10 berkas pertama.",
@@ -976,6 +978,40 @@ function batchSignalSpec(signal) {
   return { text: t("batch_sig_insufficient"), cls: "badge-warn" };
 }
 
+const batchFilterButtons = document.querySelectorAll("[data-batch-filter]");
+let activeBatchFilter = "all";
+
+function renderBatchItems(items) {
+  const list = document.querySelector("#batch-items");
+  if (!list) return;
+  clearChildren(list);
+  const filtered = activeBatchFilter === "all"
+    ? items
+    : items.filter((item) => item.result.decision === activeBatchFilter);
+  filtered.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "batch-row";
+
+    const meta = document.createElement("div");
+    meta.className = "batch-meta";
+    const nameEl = document.createElement("strong");
+    nameEl.textContent = item.filename;
+    const detailEl = document.createElement("span");
+    const isAcc = item.result.decision === "accepted";
+    detailEl.textContent = isAcc
+      ? `${diseaseLabel(item.result.prediction)} · ${percent(item.result.confidence)}`
+      : `${t("abstained_prefix")} ${item.result.abstention_reasons.map(localizedReason).join(", ")}`;
+    meta.append(nameEl, detailEl);
+
+    const pill = document.createElement("span");
+    pill.className = `badge ${isAcc ? "badge-ok" : "badge-warn"}`;
+    pill.textContent = isAcc ? t("decision_accepted") : t("decision_abstained");
+
+    row.append(meta, pill);
+    list.appendChild(row);
+  });
+}
+
 function renderBatchResult(payload, shouldFocus = true) {
   if (!batchResult) return;
   lastBatchPayload = payload;
@@ -999,30 +1035,7 @@ function renderBatchResult(payload, shouldFocus = true) {
   setText("#batch-abstained-val", String(summary.abstained_count));
   setText("#batch-symptomatic-val", String(summary.symptomatic_count));
 
-  const list = document.querySelector("#batch-items");
-  clearChildren(list);
-  payload.items.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = "batch-row";
-
-    const meta = document.createElement("div");
-    meta.className = "batch-meta";
-    const nameEl = document.createElement("strong");
-    nameEl.textContent = item.filename;
-    const detailEl = document.createElement("span");
-    const isAcc = item.result.decision === "accepted";
-    detailEl.textContent = isAcc
-      ? `${diseaseLabel(item.result.prediction)} · ${percent(item.result.confidence)}`
-      : `${t("abstained_prefix")} ${item.result.abstention_reasons.map(localizedReason).join(", ")}`;
-    meta.append(nameEl, detailEl);
-
-    const pill = document.createElement("span");
-    pill.className = `badge ${isAcc ? "badge-ok" : "badge-warn"}`;
-    pill.textContent = isAcc ? t("decision_accepted") : t("decision_abstained");
-
-    row.append(meta, pill);
-    list.appendChild(row);
-  });
+  renderBatchItems(payload.items || []);
 
   resultEmpty.hidden = true;
   result.hidden = true;
@@ -2045,6 +2058,25 @@ historyFilterButtons.forEach((btn) => {
     historyFilterButtons.forEach((b) => b.classList.toggle("active", b === btn));
     renderHistoryPanel();
   });
+});
+
+batchFilterButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeBatchFilter = btn.dataset.batchFilter || "all";
+    batchFilterButtons.forEach((b) => b.classList.toggle("active", b === btn));
+    if (lastBatchPayload) renderBatchItems(lastBatchPayload.items || []);
+  });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (!event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "1") {
+    event.preventDefault();
+    setActiveTab("triage");
+  } else if (event.key === "2") {
+    event.preventDefault();
+    setActiveTab("suitability");
+  }
 });
 
 applyLanguage(currentLang, false);
