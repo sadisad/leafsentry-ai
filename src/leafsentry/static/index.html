@@ -422,9 +422,16 @@
 
       <details class="pane catalog-panel" id="crop-catalog-panel">
         <summary class="catalog-summary">
-          <span data-i18n="catalog_title">Indonesian crop reference (8 profiles)</span>
+          <span id="crop-catalog-title" data-i18n="catalog_title">Indonesian crop reference</span>
           <span class="catalog-hint" data-i18n="catalog_hint">Elevation bands, seasons &amp; drainage</span>
         </summary>
+        <div class="catalog-filters" id="crop-catalog-filters" role="group" aria-label="Filter crop catalog">
+          <button type="button" class="sample-chip active" data-catalog-filter="all" data-i18n="catalog_filter_all">All crops</button>
+          <button type="button" class="sample-chip" data-catalog-filter="lowland" data-i18n="zone_lowland">Lowland</button>
+          <button type="button" class="sample-chip" data-catalog-filter="midland" data-i18n="zone_midland">Midland</button>
+          <button type="button" class="sample-chip" data-catalog-filter="highland" data-i18n="zone_highland">Highland</button>
+          <button type="button" class="sample-chip" data-catalog-filter="triage" data-i18n="catalog_triage_badge">Visual triage ready</button>
+        </div>
         <div id="crop-catalog-list" class="catalog-grid"></div>
       </details>
     </section>
