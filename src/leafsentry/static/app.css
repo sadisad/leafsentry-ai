@@ -1864,10 +1864,72 @@ noscript {
   gap: 0.45rem;
 }
 
+.catalog-panel {
+  margin-top: 1.25rem;
+}
+
+.catalog-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--ink);
+  list-style: none;
+}
+
+.catalog-summary::-webkit-details-marker {
+  display: none;
+}
+
+.catalog-hint {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--ink-secondary);
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.9rem;
+}
+
+.catalog-card {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.catalog-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.catalog-card-head strong {
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.catalog-meta {
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
 @media print {
   .appbar,
   .pane-input,
   .history-panel,
+  .catalog-panel,
   .report-actions,
   .footer,
   .mode-tabs {

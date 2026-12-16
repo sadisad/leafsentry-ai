@@ -81,3 +81,5 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert 'id="export-batch-csv"' in html
     assert "exportBatchCsv" in javascript
     assert "preset_garut" in html
+    assert 'id="crop-catalog-panel"' in html
+    assert "/v1/suitability/crops" in javascript
