@@ -30,6 +30,7 @@ from leafsentry.errors import LeafSentryError, ModelUnavailableError
 from leafsentry.metrics import Metrics
 from leafsentry.prediction import Predictor
 from leafsentry.schemas import (
+    BatchPredictionResponse,
     CropCatalogResponse,
     ErrorDetail,
     ErrorResponse,
@@ -42,7 +43,7 @@ from leafsentry.schemas import (
     TriageCropCatalogResponse,
     TriageCropId,
 )
-from leafsentry.service import CropModelBinding, LeafSentryService
+from leafsentry.service import MAX_BATCH_IMAGES, CropModelBinding, LeafSentryService
 from leafsentry.suitability import evaluate_suitability, list_crop_profiles
 
 _LOGGER = logging.getLogger("leafsentry.api")
@@ -307,6 +308,76 @@ def create_app(
             "prediction request_id=%s outcome=%s latency_ms=%.2f",
             request_id,
             response.decision.value,
+            (time.perf_counter() - started) * 1_000.0,
+        )
+        return response
+
+    @app.post(
+        "/v1/predictions/batch",
+        response_model=BatchPredictionResponse,
+        tags=["inference"],
+    )
+    async def predict_batch(
+        request: Request,
+        files: Annotated[list[UploadFile], File()],
+        crop: Annotated[
+            str, Query(description="Target visual triage crop (bean or paddy).")
+        ] = "bean",
+    ) -> BatchPredictionResponse:
+        started = time.perf_counter()
+        request_id = _request_id(request)
+        try:
+            if not files or len(files) > MAX_BATCH_IMAGES:
+                raise LeafSentryError(
+                    "invalid_batch_size",
+                    f"Batch requests must include between 1 and {MAX_BATCH_IMAGES} images.",
+                    status_code=422,
+                )
+            stats_now = inference_limiter.statistics()
+            if stats_now.tasks_waiting >= _MAX_WAITING_INFERENCE:
+                raise LeafSentryError(
+                    "inference_busy",
+                    "The inference queue is temporarily full. Please retry shortly.",
+                    status_code=503,
+                )
+            buffered: list[tuple[str, bytes, str]] = []
+            for idx, upload in enumerate(files):
+                payload = await _read_bounded(upload, runtime_settings.max_upload_bytes)
+                buffered.append(
+                    (
+                        upload.filename or f"image-{idx + 1}",
+                        payload,
+                        upload.content_type or "application/octet-stream",
+                    )
+                )
+            async with inference_limiter:
+                response = await run_in_threadpool(
+                    service.predict_batch,
+                    buffered,
+                    request_id=request_id,
+                    crop=crop,
+                )
+        except Exception:
+            metrics.observe(outcome="error", duration_seconds=time.perf_counter() - started)
+            raise
+        finally:
+            for upload in files:
+                await upload.close()
+
+        for item in response.items:
+            metrics.observe(
+                outcome=item.result.decision.value,
+                duration_seconds=item.result.latency_ms / 1_000.0,
+            )
+        _LOGGER.info(
+            "batch_prediction request_id=%s crop=%s total=%d accepted=%d "
+            "abstained=%d signal=%s latency_ms=%.2f",
+            request_id,
+            response.crop,
+            response.summary.total_images,
+            response.summary.accepted_count,
+            response.summary.abstained_count,
+            response.summary.plot_signal,
             (time.perf_counter() - started) * 1_000.0,
         )
         return response

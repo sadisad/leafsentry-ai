@@ -62,3 +62,9 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert ".footer-links a" in css
     assert "CROP_SCOPE_NOTES_ID" in javascript
     assert "scrollOutputIntoViewOnMobile" in javascript
+    assert 'id="export-triage-json"' in html
+    assert 'id="print-triage-report"' in html
+    assert 'id="export-suit-json"' in html
+    assert 'id="print-suit-report"' in html
+    assert "@media print" in css
+    assert "downloadJsonReport" in javascript

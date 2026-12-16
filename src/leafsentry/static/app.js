@@ -86,6 +86,8 @@ const I18N = {
     reproduce_terminal: "Reproduce from terminal",
     btn_copy_curl: "Copy curl",
     btn_copied: "Copied",
+    btn_export_json: "Export JSON",
+    btn_print_report: "Print report",
     metric_conf: "Confidence",
     metric_margin: "Top-2 margin",
     metric_entropy: "Entropy",
@@ -235,6 +237,8 @@ const I18N = {
     reproduce_terminal: "Uji ulang dari terminal",
     btn_copy_curl: "Salin curl",
     btn_copied: "Tersalin",
+    btn_export_json: "Ekspor JSON",
+    btn_print_report: "Cetak laporan",
     metric_conf: "Kepercayaan",
     metric_margin: "Margin Top-2",
     metric_entropy: "Entropi",
@@ -1264,6 +1268,44 @@ async function checkReadiness() {
     lastReadinessState = { kind: "unavailable", shortRev: "" };
     renderReadinessLabel();
   }
+}
+
+function downloadJsonReport(prefix, payload) {
+  if (!payload) return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], {
+    type: "application/json;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `leafsentry-${prefix}-${stamp}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const exportTriageJsonButton = document.querySelector("#export-triage-json");
+const printTriageReportButton = document.querySelector("#print-triage-report");
+const exportSuitJsonButton = document.querySelector("#export-suit-json");
+const printSuitReportButton = document.querySelector("#print-suit-report");
+
+if (exportTriageJsonButton) {
+  exportTriageJsonButton.addEventListener("click", () => {
+    downloadJsonReport(`triage-${selectedCrop}`, lastPredictionPayload);
+  });
+}
+if (printTriageReportButton) {
+  printTriageReportButton.addEventListener("click", () => window.print());
+}
+if (exportSuitJsonButton) {
+  exportSuitJsonButton.addEventListener("click", () => {
+    downloadJsonReport("suitability", lastSuitabilityPayload);
+  });
+}
+if (printSuitReportButton) {
+  printSuitReportButton.addEventListener("click", () => window.print());
 }
 
 if (window.location.hash === "#suitability") {
