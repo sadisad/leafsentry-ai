@@ -259,6 +259,17 @@
           </section>
         </div>
       </div>
+
+      <section class="pane history-panel" id="history-panel" aria-labelledby="history-title" hidden>
+        <div class="pane-head">
+          <h2 id="history-title" data-i18n="history_title">Recent field log (saved locally)</h2>
+          <div class="history-actions">
+            <button type="button" class="mini-button" id="export-history-csv" data-i18n="btn_export_csv">Export CSV</button>
+            <button type="button" class="mini-button" id="clear-history" data-i18n="btn_clear_log">Clear</button>
+          </div>
+        </div>
+        <div id="history-list" class="batch-list"></div>
+      </section>
     </section>
 
     <section
