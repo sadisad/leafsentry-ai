@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "leafsentry-ai"
-version = "0.1.0"
+version = "0.2.0"
 description = "Uncertainty-aware bean leaf image triage, built as a production AI engineering reference."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
