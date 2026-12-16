@@ -18,6 +18,7 @@ const previewName = document.querySelector("#preview-name");
 const previewSize = document.querySelector("#preview-size");
 const message = document.querySelector("#message");
 const result = document.querySelector("#result");
+const batchResult = document.querySelector("#batch-result");
 const resultEmpty = document.querySelector("#result-empty");
 const cropSelector = document.querySelector("#crop-selector");
 const cropClassesList = document.querySelector("#crop-classes-list");
@@ -57,18 +58,31 @@ const I18N = {
     btn_clear: "Clear image",
     label_target_crop: "Target crop",
     crop_planned_title: "Planned crop · fail-closed gate",
-    drop_title: "Choose or drop a leaf photo",
-    drop_help: "JPEG, PNG, or WebP up to 5 MB · min 96\u00A0×\u00A096\u00A0px",
+    drop_title: "Choose or drop 1–10 leaf photos",
+    drop_help: "JPEG, PNG, or WebP up to 5 MB each · min 96\u00A0×\u00A096\u00A0px",
     capture_tip:
       "Field tip: bright daylight, frame one leaf clearly, and hold steady to avoid blur.",
     btn_camera: "Take photo",
     btn_inspect: "Inspect image",
+    btn_inspect_batch: "Inspect batch",
     btn_inspecting: "Inspecting…",
     sample_bean_label: "Try a bean sample",
     sample_paddy_label: "Try a paddy sample",
     sample_bean_clear: "Clear diseased leaf",
     sample_bean_ambig: "Ambiguous leaf",
     sample_bean_dark: "Underexposed photo",
+    sample_batch_plot: "Plot batch (3 leaves)",
+    batch_readout_title: "Plot scouting readout",
+    batch_total: "Photos",
+    batch_accepted: "Accepted",
+    batch_abstained: "Abstained",
+    batch_symptomatic: "Symptomatic",
+    batch_items_heading: "Per-photo readouts",
+    batch_max_limit: "Maximum 10 photos per batch — using the first 10 selected files.",
+    batch_sig_healthy: "Healthy consensus",
+    batch_sig_symptomatic: "Symptoms detected",
+    batch_sig_mixed: "Mixed / inconclusive",
+    batch_sig_insufficient: "Insufficient evidence",
     sample_paddy_blast: "Rice blast leaf",
     sample_paddy_healthy: "Healthy paddy leaf",
     sample_paddy_ood: "Wrong plant · Bean (OOD)",
@@ -208,18 +222,31 @@ const I18N = {
     btn_clear: "Hapus foto",
     label_target_crop: "Tanaman target",
     crop_planned_title: "Tanaman terencana · fail-closed",
-    drop_title: "Pilih atau unggah foto daun",
-    drop_help: "JPEG, PNG, atau WebP maks. 5 MB · min. 96\u00A0×\u00A096\u00A0px",
+    drop_title: "Pilih atau seret 1–10 foto daun",
+    drop_help: "JPEG, PNG, atau WebP maks. 5 MB/foto · min. 96\u00A0×\u00A096\u00A0px",
     capture_tip:
       "Tips lapangan: cahaya alami terang, fokus pada 1 helai daun, dan tahan stabil agar tidak buram.",
     btn_camera: "Ambil foto",
     btn_inspect: "Periksa foto",
+    btn_inspect_batch: "Periksa batch",
     btn_inspecting: "Memeriksa…",
     sample_bean_label: "Coba contoh daun buncis",
     sample_paddy_label: "Coba contoh daun padi",
     sample_bean_clear: "Daun sakit jelas",
     sample_bean_ambig: "Daun ambigu",
     sample_bean_dark: "Foto terlalu gelap",
+    sample_batch_plot: "Batch plot (3 daun)",
+    batch_readout_title: "Ringkasan pantauan petak",
+    batch_total: "Jumlah foto",
+    batch_accepted: "Diterima",
+    batch_abstained: "Abstain",
+    batch_symptomatic: "Bergejala",
+    batch_items_heading: "Hasil per foto",
+    batch_max_limit: "Maksimal 10 foto per batch — memproses 10 berkas pertama.",
+    batch_sig_healthy: "Konsensus sehat",
+    batch_sig_symptomatic: "Gejala terdeteksi",
+    batch_sig_mixed: "Campuran / belum pasti",
+    batch_sig_insufficient: "Bukti belum cukup",
     sample_paddy_blast: "Daun blas padi",
     sample_paddy_healthy: "Daun padi sehat",
     sample_paddy_ood: "Salah tanaman · Buncis (uji tolak)",
@@ -485,9 +512,11 @@ const CROP_SCOPE_NOTES_ID = {
 let currentLang = detectInitialLang();
 let previewUrl = null;
 let selectedFile = null;
+let selectedFiles = [];
 let triageCrops = DEFAULT_CROPS;
 let selectedCrop = "bean";
 let lastPredictionPayload = null;
+let lastBatchPayload = null;
 let lastSuitabilityPayload = null;
 let lastReadinessState = { kind: "checking", shortRev: "" };
 
@@ -581,6 +610,9 @@ function applyLanguage(lang, persist = true) {
   renderReadinessLabel();
   if (lastPredictionPayload && !result.hidden) {
     renderResult(lastPredictionPayload, false);
+  }
+  if (lastBatchPayload && batchResult && !batchResult.hidden) {
+    renderBatchResult(lastBatchPayload, false);
   }
   if (lastSuitabilityPayload && !suitResult.hidden) {
     renderSuitability(lastSuitabilityPayload, false);
@@ -712,23 +744,38 @@ function clearSampleActive() {
 
 function setFile(file, activeSampleChip = null) {
   if (!file) return;
-  selectedFile = file;
+  setFiles([file], activeSampleChip);
+}
+
+function setFiles(fileList, activeSampleChip = null) {
+  const arr = Array.from(fileList || []).filter(Boolean);
+  if (!arr.length) return;
+  const capped = arr.slice(0, 10);
+  selectedFiles = capped;
+  selectedFile = capped[0];
   clearSampleActive();
   if (activeSampleChip) activeSampleChip.classList.add("active");
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = URL.createObjectURL(file);
+  previewUrl = URL.createObjectURL(capped[0]);
   previewImage.src = previewUrl;
-  previewName.textContent = file.name || "Selected image";
-  previewSize.textContent = `${(file.size / 1024).toFixed(1)} KB`;
+  const totalKb = capped.reduce((sum, f) => sum + (f.size || 0), 0) / 1024;
+  previewName.textContent =
+    capped.length > 1
+      ? `${capped.length} ${t("batch_total").toLowerCase()} · ${capped[0].name || "image-1"}`
+      : capped[0].name || "Selected image";
+  previewSize.textContent = `${totalKb.toFixed(1)} KB`;
   previewShell.hidden = false;
   dropZone.hidden = true;
   resetButton.hidden = false;
   inspectButton.disabled = false;
-  inspectButton.textContent = t("btn_inspect");
-  message.textContent = "";
-  message.classList.remove("neutral");
+  inspectButton.textContent =
+    capped.length > 1 ? `${t("btn_inspect_batch")} (${capped.length})` : t("btn_inspect");
+  message.textContent = arr.length > 10 ? t("batch_max_limit") : "";
+  message.classList.toggle("neutral", arr.length > 10);
   lastPredictionPayload = null;
+  lastBatchPayload = null;
   result.hidden = true;
+  if (batchResult) batchResult.hidden = true;
   resultEmpty.hidden = false;
 }
 
@@ -737,10 +784,13 @@ function resetConsole() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
   selectedFile = null;
+  selectedFiles = [];
   lastPredictionPayload = null;
+  lastBatchPayload = null;
   form.reset();
   if (cameraInput) cameraInput.value = "";
   previewImage.removeAttribute("src");
+  if (batchResult) batchResult.hidden = true;
   previewShell.hidden = true;
   dropZone.hidden = false;
   resetButton.hidden = true;
@@ -859,6 +909,7 @@ function renderResult(payload, shouldFocus = true) {
   );
 
   resultEmpty.hidden = true;
+  if (batchResult) batchResult.hidden = true;
   result.hidden = false;
   if (shouldFocus) {
     result.focus({ preventScroll: true });
@@ -866,7 +917,71 @@ function renderResult(payload, shouldFocus = true) {
   }
 }
 
-fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+function batchSignalSpec(signal) {
+  if (signal === "healthy_consensus") return { text: t("batch_sig_healthy"), cls: "badge-ok" };
+  if (signal === "symptomatic_detected") return { text: t("batch_sig_symptomatic"), cls: "badge-warn" };
+  if (signal === "mixed_or_inconclusive") return { text: t("batch_sig_mixed"), cls: "badge-neutral" };
+  return { text: t("batch_sig_insufficient"), cls: "badge-warn" };
+}
+
+function renderBatchResult(payload, shouldFocus = true) {
+  if (!batchResult) return;
+  lastBatchPayload = payload;
+  const summary = payload.summary;
+  const spec = batchSignalSpec(summary.plot_signal);
+  const badge = document.querySelector("#batch-signal-badge");
+  badge.textContent = spec.text;
+  badge.className = `badge ${spec.cls}`;
+
+  setText(
+    "#batch-dominant-label",
+    summary.dominant_label ? diseaseLabel(summary.dominant_label) : t("needs_review")
+  );
+  const pctAbstain = `${(summary.abstention_rate * 100).toFixed(0)}%`;
+  setText(
+    "#batch-summary-copy",
+    `${summary.accepted_count}/${summary.total_images} ${t("batch_accepted").toLowerCase()} · ${pctAbstain} ${t("batch_abstained").toLowerCase()} · ${payload.total_latency_ms.toFixed(0)} ms`
+  );
+  setText("#batch-total-val", String(summary.total_images));
+  setText("#batch-accepted-val", String(summary.accepted_count));
+  setText("#batch-abstained-val", String(summary.abstained_count));
+  setText("#batch-symptomatic-val", String(summary.symptomatic_count));
+
+  const list = document.querySelector("#batch-items");
+  clearChildren(list);
+  payload.items.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "batch-row";
+
+    const meta = document.createElement("div");
+    meta.className = "batch-meta";
+    const nameEl = document.createElement("strong");
+    nameEl.textContent = item.filename;
+    const detailEl = document.createElement("span");
+    const isAcc = item.result.decision === "accepted";
+    detailEl.textContent = isAcc
+      ? `${diseaseLabel(item.result.prediction)} · ${percent(item.result.confidence)}`
+      : `${t("abstained_prefix")} ${item.result.abstention_reasons.map(localizedReason).join(", ")}`;
+    meta.append(nameEl, detailEl);
+
+    const pill = document.createElement("span");
+    pill.className = `badge ${isAcc ? "badge-ok" : "badge-warn"}`;
+    pill.textContent = isAcc ? t("decision_accepted") : t("decision_abstained");
+
+    row.append(meta, pill);
+    list.appendChild(row);
+  });
+
+  resultEmpty.hidden = true;
+  result.hidden = true;
+  batchResult.hidden = false;
+  if (shouldFocus) {
+    batchResult.focus({ preventScroll: true });
+    scrollOutputIntoViewOnMobile(batchResult);
+  }
+}
+
+fileInput.addEventListener("change", () => setFiles(fileInput.files));
 if (cameraButton && cameraInput) {
   cameraButton.addEventListener("click", () => cameraInput.click());
   cameraInput.addEventListener("change", () => {
@@ -889,16 +1004,16 @@ resetButton.addEventListener("click", resetConsole);
   });
 });
 dropZone.addEventListener("drop", (event) => {
-  const file = event.dataTransfer.files[0];
-  if (!file) return;
+  const dropped = Array.from(event.dataTransfer.files || []).slice(0, 10);
+  if (!dropped.length) return;
   try {
     const transfer = new DataTransfer();
-    transfer.items.add(file);
+    dropped.forEach((f) => transfer.items.add(f));
     fileInput.files = transfer.files;
   } catch (_error) {
-    // Fallback to selectedFile state.
+    // Fallback to selectedFiles state.
   }
-  setFile(file);
+  setFiles(dropped);
 });
 
 copyCurlButton.addEventListener("click", async () => {
@@ -953,9 +1068,92 @@ async function runInspection(file) {
   }
 }
 
+async function runBatchInspection(files) {
+  const arr = Array.from(files || []).slice(0, 10);
+  if (!arr.length) return;
+  const sampleChips = document.querySelectorAll(".sample-chip");
+  sampleChips.forEach((chip) => { chip.disabled = true; });
+  if (cameraButton) cameraButton.disabled = true;
+  inspectButton.disabled = true;
+  inspectButton.setAttribute("aria-busy", "true");
+  inspectButton.textContent = t("btn_inspecting");
+  message.classList.add("neutral");
+  message.textContent = t("msg_inspecting");
+  try {
+    const data = new FormData();
+    arr.forEach((f) => data.append("files", f));
+    const query = selectedCrop === "bean" ? "" : `?crop=${encodeURIComponent(selectedCrop)}`;
+    const response = await fetch(`/v1/predictions/batch${query}`, { method: "POST", body: data });
+    const payload = await response.json();
+    if (!response.ok) {
+      const code = payload.error?.code ? ` (${payload.error.code})` : "";
+      throw new Error(`${payload.error?.message || t("msg_inspect_failed")}${code}`);
+    }
+    message.textContent = "";
+    message.classList.remove("neutral");
+    renderBatchResult(payload);
+    checkReadiness();
+  } catch (error) {
+    message.classList.remove("neutral");
+    message.textContent = error instanceof Error ? error.message : t("msg_inspect_failed");
+  } finally {
+    sampleChips.forEach((chip) => { chip.disabled = false; });
+    if (cameraButton) cameraButton.disabled = false;
+    inspectButton.disabled = false;
+    inspectButton.textContent =
+      selectedFiles.length > 1 ? `${t("btn_inspect_batch")} (${selectedFiles.length})` : t("btn_inspect");
+    inspectButton.removeAttribute("aria-busy");
+  }
+}
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  runInspection(selectedFile || fileInput.files[0]);
+  const files = selectedFiles.length ? selectedFiles : Array.from(fileInput.files || []);
+  if (files.length > 1) {
+    runBatchInspection(files);
+  } else {
+    runInspection(files[0]);
+  }
+});
+
+const BATCH_SAMPLES = {
+  bean: [
+    ["/static/samples/accepted-angular-leaf-spot.jpg", "leaf-1-diseased.jpg"],
+    ["/static/samples/abstained-ambiguous-leaf.jpg", "leaf-2-ambiguous.jpg"],
+    ["/static/samples/abstained-underexposed.jpg", "leaf-3-underexposed.jpg"],
+  ],
+  paddy: [
+    ["/static/samples/paddy-blast.jpg", "paddy-1-blast.jpg"],
+    ["/static/samples/paddy-healthy.jpg", "paddy-2-healthy.jpg"],
+    ["/static/samples/accepted-angular-leaf-spot.jpg", "paddy-3-ood-bean.jpg"],
+  ],
+};
+
+document.querySelectorAll(".batch-sample-chip").forEach((chip) => {
+  chip.addEventListener("click", async () => {
+    const cropKey = chip.dataset.batchSample || "bean";
+    const specs = BATCH_SAMPLES[cropKey];
+    if (!specs) return;
+    if (selectedCrop !== cropKey) {
+      selectedCrop = cropKey;
+      renderCropSelector();
+    }
+    try {
+      const files = await Promise.all(
+        specs.map(async ([url, name]) => {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(t("msg_sample_failed"));
+          const blob = await res.blob();
+          return new File([blob], name, { type: blob.type || "image/jpeg" });
+        })
+      );
+      setFiles(files, chip);
+      await runBatchInspection(files);
+    } catch (error) {
+      message.classList.remove("neutral");
+      message.textContent = error instanceof Error ? error.message : t("msg_sample_failed");
+    }
+  });
 });
 
 document.querySelectorAll(".sample-chip").forEach((chip) => {
@@ -1288,6 +1486,8 @@ function downloadJsonReport(prefix, payload) {
 
 const exportTriageJsonButton = document.querySelector("#export-triage-json");
 const printTriageReportButton = document.querySelector("#print-triage-report");
+const exportBatchJsonButton = document.querySelector("#export-batch-json");
+const printBatchReportButton = document.querySelector("#print-batch-report");
 const exportSuitJsonButton = document.querySelector("#export-suit-json");
 const printSuitReportButton = document.querySelector("#print-suit-report");
 
@@ -1298,6 +1498,14 @@ if (exportTriageJsonButton) {
 }
 if (printTriageReportButton) {
   printTriageReportButton.addEventListener("click", () => window.print());
+}
+if (exportBatchJsonButton) {
+  exportBatchJsonButton.addEventListener("click", () => {
+    downloadJsonReport(`batch-${selectedCrop}`, lastBatchPayload);
+  });
+}
+if (printBatchReportButton) {
+  printBatchReportButton.addEventListener("click", () => window.print());
 }
 if (exportSuitJsonButton) {
   exportSuitJsonButton.addEventListener("click", () => {
