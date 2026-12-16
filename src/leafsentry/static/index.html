@@ -382,6 +382,14 @@
               <div><strong data-i18n="zone_highland">Highland</strong><span>900 – 2,600 m</span></div>
               <div><strong data-i18n="zone_oob">Out of bounds</strong><span data-i18n="zone_oob_range">&gt;2,600 m / outside ID</span></div>
             </div>
+
+            <div class="curl-block">
+              <div class="curl-head">
+                <span data-i18n="reproduce_terminal">Reproduce from terminal</span>
+                <button type="button" class="mini-button" id="copy-suit-curl" data-i18n="btn_copy_curl">Copy curl</button>
+              </div>
+              <pre><code id="suit-curl-snippet">curl -s -X POST https://leafsentry.syd.my.id/v1/suitability -H 'Content-Type: application/json' -d '{"latitude":-6.81,"longitude":107.61,"auto_lookup":true,"soil_drainage":"moderate","water_access":"rainfed"}'</code></pre>
+            </div>
           </div>
 
           <section id="suit-result" class="result" tabindex="-1" hidden>
