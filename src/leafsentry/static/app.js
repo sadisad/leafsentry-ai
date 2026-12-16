@@ -91,6 +91,7 @@ const I18N = {
     history_mode_single: "Single leaf",
     history_mode_batch: "Plot batch",
     history_mode_suitability: "Site screening",
+    history_filter_all: "All entries",
     sample_paddy_blast: "Rice blast leaf",
     sample_paddy_healthy: "Healthy paddy leaf",
     sample_paddy_ood: "Wrong plant · Bean (OOD)",
@@ -274,6 +275,7 @@ const I18N = {
     history_mode_single: "Foto tunggal",
     history_mode_batch: "Batch petak",
     history_mode_suitability: "Skrining lahan",
+    history_filter_all: "Semua entri",
     sample_paddy_blast: "Daun blas padi",
     sample_paddy_healthy: "Daun padi sehat",
     sample_paddy_ood: "Salah tanaman · Buncis (uji tolak)",
@@ -1628,15 +1630,24 @@ function recordHistoryEntry(entry) {
   renderHistoryPanel();
 }
 
+const historyFilterButtons = document.querySelectorAll("[data-history-filter]");
+let activeHistoryFilter = "all";
+
+function filterHistoryEntries(entries) {
+  if (activeHistoryFilter === "all") return entries;
+  return entries.filter((entry) => (entry.mode || "single") === activeHistoryFilter);
+}
+
 function renderHistoryPanel() {
   if (!historyPanel || !historyList) return;
-  const entries = readHistoryLog();
+  const allEntries = readHistoryLog();
   clearChildren(historyList);
-  if (!entries.length) {
+  if (!allEntries.length) {
     historyPanel.hidden = true;
     return;
   }
   historyPanel.hidden = false;
+  const entries = filterHistoryEntries(allEntries);
   entries.slice(0, 10).forEach((entry) => {
     const row = document.createElement("div");
     row.className = "batch-row";
@@ -1686,7 +1697,7 @@ function csvSafeCell(value) {
 }
 
 function exportHistoryCsv() {
-  const entries = readHistoryLog();
+  const entries = filterHistoryEntries(readHistoryLog());
   if (!entries.length) return;
   const header = ["Timestamp (UTC)", "Mode", "Crop", "Photos", "Outcome", "Label", "Confidence", "Notes"];
   const rows = [header.map(csvSafeCell).join(",")];
@@ -2027,6 +2038,14 @@ if (copySuitCurlButton && suitCurlSnippet) {
     }
   });
 }
+
+historyFilterButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeHistoryFilter = btn.dataset.historyFilter || "all";
+    historyFilterButtons.forEach((b) => b.classList.toggle("active", b === btn));
+    renderHistoryPanel();
+  });
+});
 
 applyLanguage(currentLang, false);
 renderHistoryPanel();

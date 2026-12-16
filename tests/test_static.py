@@ -89,3 +89,5 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert "updateSuitabilityCurlSnippet" in javascript
     assert 'id="btn-suit-gps"' in html
     assert "navigator.geolocation" in javascript
+    assert "data-history-filter" in html
+    assert "filterHistoryEntries" in javascript
