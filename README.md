@@ -53,7 +53,7 @@ uv run --no-sync leafsentry-api
 
 Open `http://127.0.0.1:8000`. API reference: `/docs`; machine-readable schema: `/openapi.json`.
 
-The first valid, quality-passing upload downloads about 343 MB of pinned model weights. Before that first inference, `/health/ready` correctly returns 503; `/health/live` returns 200 without loading weights. A working Internet connection is needed for the initial download. Subsequent predictions reuse the local model and cache.
+The first valid, quality-passing upload downloads about 343 MB of pinned model weights. Under default lazy loading, `/health/ready` returns 503 until weights are loaded; setting `LEAFSENTRY_PRELOAD_MODEL=1` preloads weights during startup so `/health/ready` transitions cleanly from 503 to 200 before serving traffic. `/health/live` always returns 200 without loading weights. A working Internet connection is needed for the initial download. Subsequent predictions reuse the local model and cache.
 
 For a loopback-only container:
 
@@ -81,7 +81,7 @@ flowchart LR
     A --> G[Decode and quality guard]
     G -->|poor quality| X[Abstain before inference]
     G -->|quality passed| P[Predictor protocol]
-    P --> H[Pinned CPU ViT]
+    P --> H[Pinned Bean ViT / Paddy ONNX + OOD]
     H --> U[Logits / temperature / uncertainty]
     U --> S[Confidence + margin policy]
     S --> R[Accepted or abstained response]
