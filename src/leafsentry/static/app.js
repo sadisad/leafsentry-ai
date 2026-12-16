@@ -86,6 +86,8 @@ const I18N = {
     history_title: "Recent field log (saved locally)",
     btn_export_csv: "Export CSV",
     btn_clear_log: "Clear",
+    btn_copy_link: "Copy share link",
+    btn_link_copied: "Link copied",
     history_mode_single: "Single leaf",
     history_mode_batch: "Plot batch",
     sample_paddy_blast: "Rice blast leaf",
@@ -255,6 +257,8 @@ const I18N = {
     history_title: "Riwayat pemeriksaan (tersimpan lokal)",
     btn_export_csv: "Ekspor CSV",
     btn_clear_log: "Hapus",
+    btn_copy_link: "Salin tautan",
+    btn_link_copied: "Tautan disalin",
     history_mode_single: "Foto tunggal",
     history_mode_batch: "Batch petak",
     sample_paddy_blast: "Daun blas padi",
@@ -1519,7 +1523,9 @@ const exportTriageJsonButton = document.querySelector("#export-triage-json");
 const printTriageReportButton = document.querySelector("#print-triage-report");
 const exportBatchJsonButton = document.querySelector("#export-batch-json");
 const printBatchReportButton = document.querySelector("#print-batch-report");
+const exportSuitCsvButton = document.querySelector("#export-suit-csv");
 const exportSuitJsonButton = document.querySelector("#export-suit-json");
+const copySuitLinkButton = document.querySelector("#copy-suit-link");
 const printSuitReportButton = document.querySelector("#print-suit-report");
 
 if (exportTriageJsonButton) {
@@ -1662,6 +1668,75 @@ function exportHistoryCsv() {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function exportSuitabilityCsv() {
+  if (!lastSuitabilityPayload) return;
+  const env = lastSuitabilityPayload.environment || {};
+  const recs = Array.isArray(lastSuitabilityPayload.recommendations)
+    ? lastSuitabilityPayload.recommendations
+    : [];
+  const header = [
+    "Rank", "Local Name", "English Name", "Score", "Tier",
+    "Agro Zone", "Elevation (m)", "14d Rainfall (mm)", "Season", "Drainage", "Water Access",
+  ];
+  const rows = [header.map(csvSafeCell).join(",")];
+  recs.forEach((item, idx) => {
+    rows.push([
+      idx + 1,
+      item.local_name || "",
+      item.english_name || "",
+      typeof item.score === "number" ? item.score.toFixed(4) : "",
+      item.suitability_tier || "",
+      lastSuitabilityPayload.agro_zone || "",
+      env.elevation_m ?? "",
+      env.recent_14d_rainfall_mm ?? "",
+      env.season || "",
+      suitDrainage.value || "",
+      suitWater.value || "",
+    ].map(csvSafeCell).join(","));
+  });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const blob = new Blob(["\ufeff" + rows.join("\r\n") + "\r\n"], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `leafsentry-suitability-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildSuitabilityShareUrl() {
+  const params = new URLSearchParams();
+  params.set("lat", suitLat.value);
+  params.set("lon", suitLon.value);
+  params.set("drainage", suitDrainage.value);
+  params.set("water", suitWater.value);
+  if (suitElev.value.trim() !== "") params.set("elev", suitElev.value.trim());
+  if (suitSeason.value) params.set("season", suitSeason.value);
+  return `${window.location.origin}${window.location.pathname}#suitability?${params.toString()}`;
+}
+
+if (exportSuitCsvButton) {
+  exportSuitCsvButton.addEventListener("click", exportSuitabilityCsv);
+}
+if (copySuitLinkButton) {
+  copySuitLinkButton.addEventListener("click", async () => {
+    const shareUrl = buildSuitabilityShareUrl();
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch (_error) {
+      window.location.hash = shareUrl.slice(shareUrl.indexOf("#"));
+    }
+    copySuitLinkButton.textContent = t("btn_link_copied");
+    window.setTimeout(() => {
+      copySuitLinkButton.textContent = t("btn_copy_link");
+    }, 1800);
+  });
+}
+
 if (exportHistoryCsvButton) {
   exportHistoryCsvButton.addEventListener("click", exportHistoryCsv);
 }
@@ -1672,10 +1747,41 @@ if (clearHistoryButton) {
   });
 }
 
-if (window.location.hash === "#suitability") {
+let autoRunSuitabilityFromUrl = false;
+if (window.location.hash.startsWith("#suitability")) {
   activateMode("suitability");
+  const qIdx = window.location.hash.indexOf("?");
+  if (qIdx !== -1) {
+    const params = new URLSearchParams(window.location.hash.slice(qIdx + 1));
+    const lat = Number(params.get("lat"));
+    const lon = Number(params.get("lon"));
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      suitLat.value = String(lat);
+      suitLon.value = String(lon);
+      const drain = params.get("drainage");
+      if (drain && ["moderate", "well_drained", "poor"].includes(drain)) {
+        suitDrainage.value = drain;
+      }
+      const water = params.get("water");
+      if (water && ["rainfed", "irrigated"].includes(water)) {
+        suitWater.value = water;
+      }
+      const elev = params.get("elev");
+      if (elev && Number.isFinite(Number(elev))) {
+        suitElev.value = elev;
+      }
+      const season = params.get("season");
+      if (season && ["wet", "transition", "dry"].includes(season)) {
+        suitSeason.value = season;
+      }
+      autoRunSuitabilityFromUrl = true;
+    }
+  }
 }
 applyLanguage(currentLang, false);
 renderHistoryPanel();
 loadCropRegistry();
 checkReadiness();
+if (autoRunSuitabilityFromUrl) {
+  runSuitability();
+}

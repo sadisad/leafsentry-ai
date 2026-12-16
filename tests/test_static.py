@@ -75,3 +75,6 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert 'id="history-panel"' in html
     assert "exportHistoryCsv" in javascript
     assert "leafsentry.fieldLog.v1" in javascript
+    assert 'id="export-suit-csv"' in html
+    assert 'id="copy-suit-link"' in html
+    assert "buildSuitabilityShareUrl" in javascript
