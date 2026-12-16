@@ -83,6 +83,11 @@ const I18N = {
     batch_sig_symptomatic: "Symptoms detected",
     batch_sig_mixed: "Mixed / inconclusive",
     batch_sig_insufficient: "Insufficient evidence",
+    history_title: "Recent field log (saved locally)",
+    btn_export_csv: "Export CSV",
+    btn_clear_log: "Clear",
+    history_mode_single: "Single leaf",
+    history_mode_batch: "Plot batch",
     sample_paddy_blast: "Rice blast leaf",
     sample_paddy_healthy: "Healthy paddy leaf",
     sample_paddy_ood: "Wrong plant · Bean (OOD)",
@@ -247,6 +252,11 @@ const I18N = {
     batch_sig_symptomatic: "Gejala terdeteksi",
     batch_sig_mixed: "Campuran / belum pasti",
     batch_sig_insufficient: "Bukti belum cukup",
+    history_title: "Riwayat pemeriksaan (tersimpan lokal)",
+    btn_export_csv: "Ekspor CSV",
+    btn_clear_log: "Hapus",
+    history_mode_single: "Foto tunggal",
+    history_mode_batch: "Batch petak",
     sample_paddy_blast: "Daun blas padi",
     sample_paddy_healthy: "Daun padi sehat",
     sample_paddy_ood: "Salah tanaman · Buncis (uji tolak)",
@@ -614,6 +624,7 @@ function applyLanguage(lang, persist = true) {
   if (lastBatchPayload && batchResult && !batchResult.hidden) {
     renderBatchResult(lastBatchPayload, false);
   }
+  renderHistoryPanel();
   if (lastSuitabilityPayload && !suitResult.hidden) {
     renderSuitability(lastSuitabilityPayload, false);
   }
@@ -912,6 +923,16 @@ function renderResult(payload, shouldFocus = true) {
   if (batchResult) batchResult.hidden = true;
   result.hidden = false;
   if (shouldFocus) {
+    recordHistoryEntry({
+      ts: new Date().toISOString(),
+      mode: "single",
+      crop: payload.crop || selectedCrop,
+      decision: payload.decision,
+      label: payload.prediction || "",
+      confidence: typeof payload.confidence === "number" ? payload.confidence : null,
+      count: 1,
+      note: payload.decision === "accepted" ? "" : (payload.abstention_reasons || []).join("; "),
+    });
     result.focus({ preventScroll: true });
     scrollOutputIntoViewOnMobile(result);
   }
@@ -976,6 +997,16 @@ function renderBatchResult(payload, shouldFocus = true) {
   result.hidden = true;
   batchResult.hidden = false;
   if (shouldFocus) {
+    recordHistoryEntry({
+      ts: new Date().toISOString(),
+      mode: "batch",
+      crop: payload.crop || selectedCrop,
+      decision: summary.plot_signal,
+      label: summary.dominant_label || "",
+      confidence: null,
+      count: summary.total_images,
+      note: `${summary.accepted_count}/${summary.total_images} accepted, ${summary.symptomatic_count} symptomatic`,
+    });
     batchResult.focus({ preventScroll: true });
     scrollOutputIntoViewOnMobile(batchResult);
   }
@@ -1516,9 +1547,135 @@ if (printSuitReportButton) {
   printSuitReportButton.addEventListener("click", () => window.print());
 }
 
+const HISTORY_STORAGE_KEY = "leafsentry.fieldLog.v1";
+const HISTORY_MAX_ENTRIES = 25;
+const historyPanel = document.querySelector("#history-panel");
+const historyList = document.querySelector("#history-list");
+const exportHistoryCsvButton = document.querySelector("#export-history-csv");
+const clearHistoryButton = document.querySelector("#clear-history");
+
+function readHistoryLog() {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, HISTORY_MAX_ENTRIES) : [];
+  } catch (_error) {
+    return [];
+  }
+}
+
+function writeHistoryLog(entries) {
+  try {
+    window.localStorage.setItem(
+      HISTORY_STORAGE_KEY,
+      JSON.stringify(entries.slice(0, HISTORY_MAX_ENTRIES))
+    );
+  } catch (_error) {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+function recordHistoryEntry(entry) {
+  const entries = readHistoryLog();
+  entries.unshift(entry);
+  writeHistoryLog(entries);
+  renderHistoryPanel();
+}
+
+function renderHistoryPanel() {
+  if (!historyPanel || !historyList) return;
+  const entries = readHistoryLog();
+  clearChildren(historyList);
+  if (!entries.length) {
+    historyPanel.hidden = true;
+    return;
+  }
+  historyPanel.hidden = false;
+  entries.slice(0, 10).forEach((entry) => {
+    const row = document.createElement("div");
+    row.className = "batch-row";
+
+    const meta = document.createElement("div");
+    meta.className = "batch-meta";
+    const heading = document.createElement("strong");
+    const modeText = entry.mode === "batch"
+      ? `${t("history_mode_batch")} (${entry.count || 0})`
+      : t("history_mode_single");
+    const outcomeText = entry.label ? diseaseLabel(entry.label) : t("needs_review");
+    heading.textContent = `${modeText} · ${cropDisplayName(entry.crop || "bean")} · ${outcomeText}`;
+
+    const detail = document.createElement("span");
+    const timeStr = entry.ts ? entry.ts.replace("T", " ").slice(0, 16) + " UTC" : "";
+    const metric = entry.mode === "single" && typeof entry.confidence === "number"
+      ? percent(entry.confidence)
+      : entry.note || "";
+    detail.textContent = metric ? `${timeStr} · ${metric}` : timeStr;
+    meta.append(heading, detail);
+
+    const pill = document.createElement("span");
+    const isOk = entry.decision === "accepted" || entry.decision === "healthy_consensus";
+    pill.className = `badge ${isOk ? "badge-ok" : "badge-warn"}`;
+    pill.textContent = entry.mode === "batch"
+      ? batchSignalSpec(entry.decision).text
+      : isOk ? t("decision_accepted") : t("decision_abstained");
+
+    row.append(meta, pill);
+    historyList.appendChild(row);
+  });
+}
+
+function csvSafeCell(value) {
+  const raw = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function exportHistoryCsv() {
+  const entries = readHistoryLog();
+  if (!entries.length) return;
+  const header = ["Timestamp (UTC)", "Mode", "Crop", "Photos", "Outcome", "Label", "Confidence", "Notes"];
+  const rows = [header.map(csvSafeCell).join(",")];
+  entries.forEach((e) => {
+    rows.push([
+      e.ts || "",
+      e.mode || "",
+      e.crop || "",
+      e.count ?? 1,
+      e.decision || "",
+      e.label || "",
+      typeof e.confidence === "number" ? e.confidence.toFixed(4) : "",
+      e.note || "",
+    ].map(csvSafeCell).join(","));
+  });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const blob = new Blob(["\ufeff" + rows.join("\r\n") + "\r\n"], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `leafsentry-field-log-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+if (exportHistoryCsvButton) {
+  exportHistoryCsvButton.addEventListener("click", exportHistoryCsv);
+}
+if (clearHistoryButton) {
+  clearHistoryButton.addEventListener("click", () => {
+    writeHistoryLog([]);
+    renderHistoryPanel();
+  });
+}
+
 if (window.location.hash === "#suitability") {
   activateMode("suitability");
 }
 applyLanguage(currentLang, false);
+renderHistoryPanel();
 loadCropRegistry();
 checkReadiness();

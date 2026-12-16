@@ -72,3 +72,6 @@ def test_static_assets_are_packaged_and_use_accessible_states() -> None:
     assert "multiple" in html
     assert "/v1/predictions/batch" in javascript
     assert "renderBatchResult" in javascript
+    assert 'id="history-panel"' in html
+    assert "exportHistoryCsv" in javascript
+    assert "leafsentry.fieldLog.v1" in javascript

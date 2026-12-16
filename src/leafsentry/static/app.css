@@ -1854,9 +1854,20 @@ noscript {
   color: var(--ink-secondary);
 }
 
+.history-panel {
+  margin-top: 1.25rem;
+}
+
+.history-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 @media print {
   .appbar,
   .pane-input,
+  .history-panel,
   .report-actions,
   .footer,
   .mode-tabs {
