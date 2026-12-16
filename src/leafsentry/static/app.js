@@ -128,6 +128,7 @@ const I18N = {
     suit_sites_label: "Indonesian reference sites",
     btn_oob: "Test out-of-bounds",
     preset_lembang: "Lembang · Highland",
+    preset_garut: "Garut · Midland",
     preset_karawang: "Karawang · Lowland",
     preset_dieng: "Dieng · High-altitude",
     field_lat: "Latitude",
@@ -299,6 +300,7 @@ const I18N = {
     suit_sites_label: "Contoh lokasi Indonesia",
     btn_oob: "Uji luar wilayah",
     preset_lembang: "Lembang · Dataran tinggi",
+    preset_garut: "Garut · Dataran menengah",
     preset_karawang: "Karawang · Dataran rendah",
     preset_dieng: "Dieng · Pegunungan",
     field_lat: "Lintang (Latitude)",
@@ -1521,6 +1523,7 @@ function downloadJsonReport(prefix, payload) {
 
 const exportTriageJsonButton = document.querySelector("#export-triage-json");
 const printTriageReportButton = document.querySelector("#print-triage-report");
+const exportBatchCsvButton = document.querySelector("#export-batch-csv");
 const exportBatchJsonButton = document.querySelector("#export-batch-json");
 const printBatchReportButton = document.querySelector("#print-batch-report");
 const exportSuitCsvButton = document.querySelector("#export-suit-csv");
@@ -1717,6 +1720,48 @@ function buildSuitabilityShareUrl() {
   if (suitElev.value.trim() !== "") params.set("elev", suitElev.value.trim());
   if (suitSeason.value) params.set("season", suitSeason.value);
   return `${window.location.origin}${window.location.pathname}#suitability?${params.toString()}`;
+}
+
+function exportBatchCsv() {
+  if (!lastBatchPayload) return;
+  const header = [
+    "Index", "Filename", "Crop", "Decision", "Prediction",
+    "Confidence", "Top-2 Margin", "Entropy", "Abstention Reasons", "Plot Signal",
+  ];
+  const plotSignal = lastBatchPayload.summary?.plot_signal || "";
+  const crop = lastBatchPayload.crop || selectedCrop;
+  const rows = [header.map(csvSafeCell).join(",")];
+  (lastBatchPayload.items || []).forEach((item) => {
+    const r = item.result || {};
+    rows.push([
+      (item.index ?? 0) + 1,
+      item.filename || "",
+      crop,
+      r.decision || "",
+      r.prediction || "",
+      typeof r.confidence === "number" ? r.confidence.toFixed(4) : "",
+      typeof r.margin === "number" ? r.margin.toFixed(4) : "",
+      typeof r.entropy === "number" ? r.entropy.toFixed(4) : "",
+      Array.isArray(r.abstention_reasons) ? r.abstention_reasons.join("; ") : "",
+      plotSignal,
+    ].map(csvSafeCell).join(","));
+  });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const blob = new Blob(["\ufeff" + rows.join("\r\n") + "\r\n"], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `leafsentry-batch-${crop}-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+if (exportBatchCsvButton) {
+  exportBatchCsvButton.addEventListener("click", exportBatchCsv);
 }
 
 if (exportSuitCsvButton) {
